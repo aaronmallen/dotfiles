@@ -1,0 +1,7 @@
+{{ if and (eq .chezmoi.os "linux") (has .profile (list "personal" "work")) (lookPath "plasmashell") -}}
+[".local/share/icons/YAMIS"]
+type = "archive"
+url = "https://bitbucket.org/dirn-typo/yet-another-monochrome-icon-set/get/main.tar.gz"
+stripComponents = 1
+refreshPeriod = "168h"
+{{ end -}}

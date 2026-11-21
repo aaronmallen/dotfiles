@@ -1,0 +1,20 @@
+{{ if and (eq .chezmoi.os "linux") (has .profile (list "personal" "work")) (lookPath "plasmashell") -}}
+#!/bin/sh
+set -eu
+
+case ":${XDG_CURRENT_DESKTOP:-}:" in
+  *:KDE:*)
+    plasma-apply-colorscheme BreezeDark
+    kwriteconfig6 --file kdeglobals --group Icons --key Theme --notify YAMIS
+    kwriteconfig6 --file kwinrc --group Plugins --key zoomEnabled --type bool false
+    qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect zoom
+    panel_result=$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$(cat <<'JAVASCRIPT'
+{{ include ".chezmoitemplates/kde-panels.js" }}
+JAVASCRIPT
+)")
+    if [ "$panel_result" = restart-plasmashell ]; then
+      systemctl --user restart plasma-plasmashell.service
+    fi
+    ;;
+esac
+{{ end -}}
