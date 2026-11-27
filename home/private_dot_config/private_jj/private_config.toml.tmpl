@@ -8,6 +8,7 @@ sync = ["util", "exec", "--", "sh", "-c", "jj git fetch \"$@\" && jj rebase -s '
 private-commits = "private() | wip()"
 
 [revset-aliases]
+"immutable_heads()" = "builtin_immutable_heads() ~ (remote_bookmarks(remote=substring:'mutable') | remote_tags(remote=substring:'mutable'))"
 "mine()" = "author(exact:'{{- .fullName }}') | author(exact:'{{- .email }}')"
 "private()" = "description(glob:'private:*')"
 "wip()" = "description(glob:'wip:*')"
