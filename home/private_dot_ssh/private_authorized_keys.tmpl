@@ -3,5 +3,6 @@
 {{ onepasswordRead (printf "op://Headless/id_ed25519_%s/public key" $host) }} aaron@{{ $host }}
 {{ end -}}
 {{ onepasswordRead "op://Headless/scc6tongs4vq64kcben5j2jvca/public key" }} aaron@aa-rnr-01
+{{ onepasswordRead "op://Headless/dn7xibr3wgwzsyjojedlv4tur4/public key" }} aaron@aa-dev-01
 {{- else if eq .email "aallen@creditninja.com" }}{{ onepasswordRead "op://Headless/nfkdrhyf4iotcpprwnsp2c7jt4/public key" }} aallen@creditninja.com
 {{- end }}

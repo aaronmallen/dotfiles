@@ -193,9 +193,9 @@ EOF
 }
 
 @test "machine keys stay on their host and Git keeps its separate identity" {
-  for host in aa-pc-01 aa-pc-02 aa-pc-03 aa-nas-01 aa-app-01 aa-rnr-01 unknown; do
+  for host in aa-pc-01 aa-pc-02 aa-pc-03 aa-nas-01 aa-app-01 aa-rnr-01 aa-dev-01 unknown; do
     overrides=$(data personal linux apt | jq --arg host "$host" '.email = "hello@aaronmallen.me" | .chezmoi.hostname = $host')
-    for key_host in aa-pc-01 aa-pc-02 aa-pc-03 aa-nas-01 aa-app-01 aa-rnr-01; do
+    for key_host in aa-pc-01 aa-pc-02 aa-pc-03 aa-nas-01 aa-app-01 aa-rnr-01 aa-dev-01; do
       for suffix in "" .pub; do
         cm --override-data "$overrides" execute-template --file "$ROOT/home/private_dot_ssh/private_id_ed25519_$key_host$suffix.tmpl" >"$BATS_TEST_TMPDIR/key"
         if [ "$host" = "$key_host" ]; then
@@ -211,9 +211,9 @@ EOF
     grep -Fx 'identityagent none' "$BATS_TEST_TMPDIR/effective"
     grep -Fx "identityfile ~/.ssh/id_ed25519_$host" "$BATS_TEST_TMPDIR/effective"
     ! grep -q 'id_ed25519_hello@' "$BATS_TEST_TMPDIR/effective"
-    for destination in aa-rnr-01 aa-rnr-01.local; do
+    for destination in aa-rnr-01 aa-rnr-01.local aa-dev-01 aa-dev-01.local; do
       ssh -G -F "$BATS_TEST_TMPDIR/ssh" "$destination" >"$BATS_TEST_TMPDIR/effective"
-      grep -Fx 'hostname aa-rnr-01.local' "$BATS_TEST_TMPDIR/effective"
+      grep -Fx "hostname ${destination%.local}.local" "$BATS_TEST_TMPDIR/effective"
       grep -Fx "identityfile ~/.ssh/id_ed25519_$host" "$BATS_TEST_TMPDIR/effective"
       ! grep -q 'id_ed25519_hello@' "$BATS_TEST_TMPDIR/effective"
     done
@@ -221,11 +221,11 @@ EOF
   done
 }
 
-@test "personal authorized keys contain only the eight device identities" {
+@test "personal authorized keys contain only the nine device identities" {
   overrides=$(data personal linux apt | jq '.email = "hello@aaronmallen.me"')
   cm --override-data "$overrides" execute-template --file "$ROOT/home/private_dot_ssh/private_authorized_keys.tmpl" >"$BATS_TEST_TMPDIR/authorized_keys"
-  [ "$(grep -c '^ssh-ed25519 ' "$BATS_TEST_TMPDIR/authorized_keys")" -eq 8 ]
-  for host in aa-pc-01 aa-pc-02 aa-pc-03 aa-nas-01 aa-app-01 aa-phone-01 aa-tab-01 aa-rnr-01; do
+  [ "$(grep -c '^ssh-ed25519 ' "$BATS_TEST_TMPDIR/authorized_keys")" -eq 9 ]
+  for host in aa-pc-01 aa-pc-02 aa-pc-03 aa-nas-01 aa-app-01 aa-phone-01 aa-tab-01 aa-rnr-01 aa-dev-01; do
     [ "$(grep -c " aaron@$host$" "$BATS_TEST_TMPDIR/authorized_keys")" -eq 1 ]
   done
   run grep -q 'hello@aaronmallen.me' "$BATS_TEST_TMPDIR/authorized_keys"

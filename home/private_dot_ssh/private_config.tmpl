@@ -2,14 +2,14 @@ Host *
   IdentityAgent none
   AddKeysToAgent no
 
-{{- $machine := has .chezmoi.hostname (list "aa-pc-01" "aa-pc-02" "aa-pc-03" "aa-nas-01" "aa-app-01" "aa-rnr-01") }}
+{{- $machine := has .chezmoi.hostname (list "aa-pc-01" "aa-pc-02" "aa-pc-03" "aa-nas-01" "aa-app-01" "aa-rnr-01" "aa-dev-01") }}
 {{ if and $machine (eq .email "hello@aaronmallen.me") -}}
-Host aa-pc-01 aa-pc-02 aa-pc-03 aa-nas-01 aa-app-01 aa-rnr-01
+Host aa-pc-01 aa-pc-02 aa-pc-03 aa-nas-01 aa-app-01 aa-rnr-01 aa-dev-01
   HostName %h.local
   User aaron
   AddressFamily inet
 
-Host aa-pc-* aa-nas-* aa-app-* aa-rnr-* 192.168.1.*
+Host aa-pc-* aa-nas-* aa-app-* aa-rnr-* aa-dev-* 192.168.1.*
   IdentityFile ~/.ssh/id_ed25519_{{ .chezmoi.hostname }}
   IdentitiesOnly yes
 
@@ -22,7 +22,7 @@ Host ssh.aaronmallen.dev
 
 Host *
   {{- if eq .email "hello@aaronmallen.me" }}
-Host * !aa-pc-* !aa-nas-* !aa-app-* !aa-rnr-* !192.168.1.*
+Host * !aa-pc-* !aa-nas-* !aa-app-* !aa-rnr-* !aa-dev-* !192.168.1.*
   IdentityFile ~/.ssh/id_ed25519_hello@aaronmallen.me
   {{- else if eq .email "aallen@creditninja.com" }}
   IdentityFile ~/.ssh/id_ed25519_aallen@creditninja.com

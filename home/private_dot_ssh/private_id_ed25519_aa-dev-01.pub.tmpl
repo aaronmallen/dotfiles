@@ -1,0 +1,3 @@
+{{ if and (eq .chezmoi.hostname "aa-dev-01") (eq .email "hello@aaronmallen.me") -}}
+{{ onepasswordRead "op://Headless/dn7xibr3wgwzsyjojedlv4tur4/public key" }} aaron@aa-dev-01
+{{ end -}}
