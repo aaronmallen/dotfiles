@@ -591,6 +591,7 @@ packages:
   rustdesk:
     profiles:
       - personal
+      - rnr
     aur: rustdesk-bin
     brew:
       cask: rustdesk
