@@ -9,6 +9,7 @@ setup() {
   export BOOTSTRAP_OS=Darwin
   mkdir -p "$HOME" "$BATS_TEST_TMPDIR/bin"
   cp "$BATS_TEST_DIRNAME/../home/.bootstrap.sh" "$BATS_TEST_TMPDIR/bootstrap"
+  cp "$BATS_TEST_DIRNAME/../bootstrap" "$BATS_TEST_TMPDIR/entrypoint"
   cat >"$BATS_TEST_TMPDIR/.install-password-manager.sh" <<'EOF'
 echo password-manager >>"$BOOTSTRAP_LOG"
 EOF
@@ -26,6 +27,11 @@ curl)
   printf 'ln -s "%s/bin/stub" "%s/bin/mise"\n' "$BATS_TEST_TMPDIR" "$BATS_TEST_TMPDIR" >"$4"
   ;;
 brew) [[ ${FAIL_INSTALL:-0} != 1 ]] ;;
+mise)
+  if [[ ${FAIL_TOKEN:-0} == 1 && "$*" == *"bash -c setup_fnox"* ]]; then
+    exit 1
+  fi
+  ;;
 esac
 EOF
   chmod +x "$BATS_TEST_TMPDIR/bin/stub"
@@ -41,6 +47,7 @@ EOF
   log=$(<"$BOOTSTRAP_LOG")
   [[ "$log" == *$'brew install git gnupg zsh\n'* ]]
   [[ "$log" == *$'mise install jq@latest\npassword-manager' ]]
+  [[ "$log" == *"mise exec age@latest fnox@latest jq@latest -- bash "*"/.setup-fnox.sh"* ]]
   [[ "$log" != *"chezmoi "* ]]
   [[ "$log" != *"git clone"* ]]
 }
@@ -53,7 +60,7 @@ EOF
   [ "$status" -eq 0 ]
   log=$(<"$BOOTSTRAP_LOG")
   [[ "$log" != *"brew "* ]]
-  [[ "$log" != *"mise "* ]]
+  [[ "$log" != *"mise install"* ]]
   [[ "$log" == *"password-manager"* ]]
 }
 
@@ -93,4 +100,20 @@ EOF
   log=$(<"$BOOTSTRAP_LOG")
   [[ "$log" == *"sudo pacman -Syu --needed --noconfirm"* ]]
   [[ "$log" == *"password-manager"* ]]
+}
+
+@test "standalone entrypoint installs tools and seeds secrets before fetching dotfiles" {
+  run bash "$BATS_TEST_TMPDIR/entrypoint"
+  [ "$status" -eq 0 ]
+  log=$(<"$BOOTSTRAP_LOG")
+  [[ "$log" == *$'mise install chezmoi@latest\nmise install fnox@latest age@latest jq@latest\nmise exec fnox@latest age@latest jq@latest -- bash -c setup_fnox\nmise exec fnox@latest chezmoi@latest -- fnox -c '*'/fnox/age.toml exec -- chezmoi init --apply https://aaronmallen.dev/aaron/dotfiles.git'* ]]
+  [[ "$log" != *get.chezmoi.io* ]]
+}
+
+@test "entrypoint does not fetch dotfiles if token setup fails" {
+  run env FAIL_TOKEN=1 bash "$BATS_TEST_TMPDIR/entrypoint"
+  [ "$status" -ne 0 ]
+  log=$(<"$BOOTSTRAP_LOG")
+  [[ "$log" == *"bash -c setup_fnox"* ]]
+  [[ "$log" != *"chezmoi init"* ]]
 }

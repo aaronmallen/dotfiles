@@ -43,7 +43,9 @@ tests/                Bats tests and command stubs
 checkout root, so chezmoi uses this repo directly.
 
 The `read-source-state.pre` hook runs `home/.bootstrap.sh` before reading templates.
-It installs missing prerequisites, mise, jq, and the 1Password CLI.
+It installs missing prerequisites, mise, jq, age, fnox, and the 1Password CLI.
+On first use, it asks for a 1Password service-account token with input hidden.
+It encrypts the token with a machine-local age key.
 Only `personal` and `work` also install the 1Password app.
 Run `chezmoi init` again in an existing checkout to add the hook to your config.
 
@@ -88,31 +90,31 @@ Keep mise settings in its config template and bootstrap prerequisites in `home/.
 
 ## Bootstrap a machine
 
-On macOS, Debian/Ubuntu, or Arch/CachyOS, install chezmoi as your normal user:
+On macOS, Debian/Ubuntu, or Arch/CachyOS, run bootstrap as your normal user:
 
 ```sh
-sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin"
-export PATH="$HOME/.local/bin:$PATH"
-chezmoi init --apply https://aaronmallen.dev/aaron/dotfiles.git
+bash <(curl -fsSL https://aaronmallen.dev/aaron/dotfiles/raw/branch/main/bootstrap)
 ```
 
-Replace the URL with your fork's URL. Chezmoi uses your configured `sourceDir`, or its default
-`~/.local/share/chezmoi`. It asks for your profile and identity, installs prerequisites through the pre-read hook,
-then applies the dotfiles and setup scripts. Have your sudo password ready.
+The script is standalone; no checkout is needed. It installs mise, then chezmoi through mise, then fnox
+and its age tools. It prompts for the token and encrypts it before fetching any dotfiles.
+Finally, it runs `chezmoi init --apply` through `fnox exec` to fetch and apply the repo with the token available.
+Pass your fork's clone URL as an argument if needed. Have your sudo password ready.
 On Arch, the hook installs yay if neither yay nor paru is available; choose yay when prompted on a fresh machine.
 
-For profiles that read secrets, enable 1Password desktop app integration before applying. On CLI-only machines,
-run `chezmoi init` without `--apply`, then `chezmoi data` to install prerequisites through the hook. Sign in with
-`eval "$(op signin)"` (or `eval "$(op account add --signin)"` for a new account), then run `chezmoi apply`.
-If a secret lookup stops the first apply, sign in and run `chezmoi apply` again.
+Have a service-account token with access to the Headless vault ready. Bootstrap asks for it once, or uses
+`OP_SERVICE_ACCOUNT_TOKEN` if it is already set. It generates
+`~/.config/fnox/age.txt`, and writes the encrypted token to `~/.config/fnox/age.toml`.
+These files stay on the machine with owner-only permissions; they are not part of the repo.
+With `XDG_CONFIG_HOME` set, they live under that directory instead.
+Later runs reuse the encrypted token. fnox exports it for every profile, and chezmoi uses it for secret reads.
+An unreadable token stops bootstrap rather than replacing its key or ciphertext.
 
-On `app`, `dev`, and `rnr`, provision 1Password access for the admin account before applying.
-For service-account mode, export `OP_SERVICE_ACCOUNT_TOKEN` before `chezmoi init`.
-These profiles skip desktop setup and the automatic signing-key import.
+`app`, `dev`, and `rnr` skip desktop setup and the automatic signing-key import.
 Provide a signing key separately if you sign commits.
 On `dev`, supply `CONTEXT7_API_KEY` and `GITHUB_MCP_TOKEN` if you use those MCP servers.
 
-From an existing checkout, run `chezmoi init --source "$PWD" --apply` to reuse it.
+From an existing checkout, run `./bootstrap --source "$PWD"`.
 Apply processes `.chezmoiremove` and runs the package hooks, including upgrades and package cleanup.
 
 ## Working with the dotfiles
@@ -120,7 +122,7 @@ Apply processes `.chezmoiremove` and runs the package hooks, including upgrades 
 From this checkout, initialize chezmoi and preview changes:
 
 ```sh
-chezmoi init --source "$PWD"
+fnox exec -- chezmoi init --source "$PWD"
 chezmoi diff
 ```
 

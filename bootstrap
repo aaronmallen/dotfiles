@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+setup_fnox() (
+  set +x
+  set -euo pipefail
+  umask 077
+
+  config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/fnox"
+  mkdir -p "$config_dir"
+  work=$(mktemp -d "$config_dir/.bootstrap.XXXXXX")
+  trap 'rm -rf "$work"' EXIT
+  export FNOX_CONFIG_DIR="$work"
+
+  if [[ -f "$config_dir/age.toml" ]]; then
+    fnox --no-daemon --non-interactive -c "$config_dir/age.toml" get OP_SERVICE_ACCOUNT_TOKEN >/dev/null
+    exit 0
+  fi
+
+  token="${OP_SERVICE_ACCOUNT_TOKEN:-}"
+  if [[ -z "$token" ]]; then
+    if ! { exec 3<>/dev/tty; } 2>/dev/null; then
+      echo 'Run bootstrap in a terminal to enter OP_SERVICE_ACCOUNT_TOKEN, or supply it in the environment.' >&2
+      exit 1
+    fi
+    IFS= read -r -s -p 'OP_SERVICE_ACCOUNT_TOKEN: ' token <&3 2>&3
+    printf '\n' >&3
+    exec 3>&-
+  fi
+  if [[ -z "$token" ]]; then
+    echo 'OP_SERVICE_ACCOUNT_TOKEN cannot be empty.' >&2
+    exit 1
+  fi
+
+  if [[ ! -e "$config_dir/age.txt" ]]; then
+    age-keygen -o "$config_dir/age.txt" 2>/dev/null
+  fi
+  chmod 600 "$config_dir/age.txt"
+  recipient=$(age-keygen -y "$config_dir/age.txt")
+  cat >"$work/age.toml" <<EOF
+[providers.age]
+type = "age"
+recipients = ["$recipient"]
+key_file = $(jq -n --arg path "$config_dir/age.txt" '$path')
+EOF
+  printf '%s' "$token" | fnox --no-daemon -c "$work/age.toml" set OP_SERVICE_ACCOUNT_TOKEN --provider age >/dev/null
+  [[ "$(fnox --no-daemon --non-interactive -c "$work/age.toml" get OP_SERVICE_ACCOUNT_TOKEN)" == "$token" ]]
+  unset token
+  chmod 600 "$work/age.toml"
+  mv "$work/age.toml" "$config_dir/age.toml"
+)
+
+if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
+  return
+fi
+
+if [[ $EUID -eq 0 ]]; then
+  echo 'Run bootstrap as your normal user, not with sudo.' >&2
+  exit 1
+fi
+
+export PATH="$HOME/.local/bin:$PATH"
+if ! command -v mise >/dev/null; then
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+  curl -fsSL https://mise.run -o "$work/mise"
+  sh "$work/mise"
+fi
+
+mise install chezmoi@latest
+mise install fnox@latest age@latest jq@latest
+export -f setup_fnox
+mise exec fnox@latest age@latest jq@latest -- bash -c setup_fnox
+
+if [[ $# -eq 0 ]]; then
+  set -- https://aaronmallen.dev/aaron/dotfiles.git
+fi
+mise exec fnox@latest chezmoi@latest -- fnox \
+  -c "${XDG_CONFIG_HOME:-$HOME/.config}/fnox/age.toml" exec -- chezmoi init --apply "$@"

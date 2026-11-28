@@ -10,10 +10,10 @@ load helper
   [ "$hook" = "$ROOT/home/.bootstrap.sh" ]
 }
 
-@test "init selects 1Password mode from the service account environment" {
+@test "init uses 1Password service mode even before the token reaches the shell" {
   unset OP_SERVICE_ACCOUNT_TOKEN
   cm init
-  [ "$(chezmoi --config "$BATS_TEST_TMPDIR/chezmoi.toml" dump-config --format json | jq -r .onepassword.mode)" = account ]
+  [ "$(chezmoi --config "$BATS_TEST_TMPDIR/chezmoi.toml" dump-config --format json | jq -r .onepassword.mode)" = service ]
   export OP_SERVICE_ACCOUNT_TOKEN=test-service-account-token
   cm init
   [ "$(chezmoi --config "$BATS_TEST_TMPDIR/chezmoi.toml" dump-config --format json | jq -r .onepassword.mode)" = service ]

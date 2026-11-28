@@ -12,9 +12,11 @@ depends = ["lint:**"]
 description = "Lint all files"
 
 [tools]
+age = "latest"
 bats = "latest"
 chezmoi = "latest"
 editorconfig-checker = "latest"
+fnox = "latest"
 jq = "latest"
 markdownlint-cli2 = "latest"
 node = "lts"

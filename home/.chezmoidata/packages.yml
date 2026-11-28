@@ -31,9 +31,7 @@ packages:
       formula: ack
   age:
     profiles:
-      - dev
-      - personal
-      - work
+      - default
     mise:
       age: latest
   alsa:

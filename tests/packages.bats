@@ -129,7 +129,7 @@ EOF
     for profile in app dev personal rnr work; do
       cm --override-data "$(data "$profile" "$os" brew)" execute-template '{{ includeTemplate "packages" . }}' |
         jq -e 'def needs($tool; $deps): . as $p | (has($tool) | not) or all($deps[]; . as $dep | $p | has($dep));
-          needs("bat-extras"; ["bat", "ripgrep"]) and needs("fnox"; ["1password-cli"]) and
+          needs("bat-extras"; ["bat", "ripgrep"]) and needs("fnox"; ["1password-cli", "age"]) and
           needs("asciinema"; ["pipx", "python"]) and needs("copier"; ["python"]) and
           needs("opencode"; ["node", "serena"]) and needs("serena"; ["python"]) and
           needs("neovim"; ["curl", "git", "tree-sitter"]) and

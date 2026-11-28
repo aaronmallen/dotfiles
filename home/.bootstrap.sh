@@ -73,3 +73,5 @@ if ! command -v jq >/dev/null; then
 fi
 
 bash "$(dirname "${BASH_SOURCE[0]}")/.install-password-manager.sh" "$@"
+
+mise exec age@latest fnox@latest jq@latest -- bash "$(dirname "${BASH_SOURCE[0]}")/.setup-fnox.sh"

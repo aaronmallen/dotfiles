@@ -8,7 +8,6 @@
 .chezmoiscripts/setup-raycast-rex.zsh
 .chezmoiscripts/setup-rex-themes.zsh
 .chezmoiscripts/setup-session-env.zsh
-.chezmoiscripts/store-op-headless-token.sh
 .config/autostart
 .config/ghostty
 .config/gtk
