@@ -125,6 +125,9 @@ EOF
 }
 
 @test "a standalone copy of bootstrap encrypts the token before running chezmoi" {
+  if [[ $EUID -eq 0 ]]; then
+    skip 'Bootstrap runs as a normal user'
+  fi
   cp "$ROOT/bootstrap" "$BATS_TEST_TMPDIR/standalone"
   cat >"$BATS_TEST_TMPDIR/bin/mise" <<'EOF'
 #!/bin/sh
