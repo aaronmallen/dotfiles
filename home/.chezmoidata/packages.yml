@@ -646,14 +646,13 @@ packages:
       cask: steam
   tailscale:
     profiles:
-      - dev
-      - personal
+      - default
     aur: tailscale
     brew:
       cask: tailscale-app
   tailscale-cli:
     profiles:
-      - dev
+      - default
     platforms:
       - linux
     mise:
