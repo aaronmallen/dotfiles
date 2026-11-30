@@ -246,6 +246,17 @@ packages:
       - default
     mise:
       fnox: latest
+  forgejo-cli:
+    profiles:
+      - dev
+      - personal
+    apt:
+      name: forgejo-cli
+      distro: ubuntu
+      min_version: "25.10"
+    aur: forgejo-cli
+    brew:
+      formula: forgejo-cli
   fzf:
     profiles:
       - default
