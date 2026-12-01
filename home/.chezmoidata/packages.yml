@@ -142,13 +142,6 @@ packages:
       - default
     mise:
       cloudflared: latest
-  codesnap:
-    profiles:
-      - dev
-      - personal
-      - work
-    mise:
-      github:mistricky/codesnap: latest
   codex:
     profiles:
       - dev
@@ -204,21 +197,6 @@ packages:
       - work
     mise:
       github:docker/compose: latest
-  doctl:
-    profiles:
-      - dev
-      - personal
-      - work
-    mise:
-      doctl: latest
-  entr:
-    profiles:
-      - dev
-      - personal
-      - work
-    apt: entr
-    brew:
-      formula: entr
   fd:
     profiles:
       - dev
@@ -553,14 +531,6 @@ packages:
       - work
     mise:
       postgres: "18"
-  pygments:
-    profiles:
-      - personal
-      - work
-    apt: python3-pygments
-    aur: python-pygments
-    brew:
-      formula: pygments
   python:
     profiles:
       - dev
