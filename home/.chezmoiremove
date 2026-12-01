@@ -1,6 +1,7 @@
 .DS_Store
 .config/ruby/default_gems
 .config/lig
+.config/agents/skills/codiff
 {{ if eq .chezmoi.os "darwin" }}
 .config/rex/agents.lua
 .config/rex/sshpick.lua

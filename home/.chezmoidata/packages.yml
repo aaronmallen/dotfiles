@@ -158,15 +158,6 @@ packages:
       codex:
         version: latest
         minimum_release_age: "0d"
-  codiff:
-    profiles:
-      - dev
-      - personal
-      - work
-    aur: codiff-bin
-    brew:
-      cask: nkzw-tech/tap/codiff
-      trusted: true
   colorslurp:
     profiles:
       - personal
