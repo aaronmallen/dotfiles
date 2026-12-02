@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 
 load helper
+bats_require_minimum_version 1.5.0
 
 @test "init keeps this checkout as sourceDir" {
   cm init
@@ -96,6 +97,13 @@ EOF
   for profile in app dev personal rnr work; do
     render "$profile" linux apt "$ROOT/home/private_dot_config/private_fnox/private_config.toml.tmpl" >"$BATS_TEST_TMPDIR/fnox.toml"
     render "$profile" linux apt "$ROOT/home/private_dot_config/private_opencode/private_opencode.json.tmpl" >"$BATS_TEST_TMPDIR/opencode.json"
+    for secret in CONTEXT7_API_KEY GITHUB_TOKEN GITHUB_MCP_TOKEN; do
+      if [[ "$profile" == app || "$profile" == rnr ]]; then
+        run ! grep -q "^$secret =" "$BATS_TEST_TMPDIR/fnox.toml"
+      else
+        grep -q "^$secret =" "$BATS_TEST_TMPDIR/fnox.toml"
+      fi
+    done
     if [ "$profile" = personal ]; then
       grep -q '^CARGO_REGISTRY_TOKEN' "$BATS_TEST_TMPDIR/fnox.toml"
       grep -q '^FONTAWESOME_PACKAGE_TOKEN' "$BATS_TEST_TMPDIR/fnox.toml"
