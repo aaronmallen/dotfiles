@@ -110,8 +110,8 @@ With `XDG_CONFIG_HOME` set, they live under that directory instead.
 Later runs reuse the encrypted token. fnox exports it for every profile, and chezmoi uses it for secret reads.
 An unreadable token stops bootstrap rather than replacing its key or ciphertext.
 
-`app`, `dev`, and `rnr` skip desktop setup and the automatic signing-key import.
-Provide a signing key separately if you sign commits.
+`app`, `dev`, and `rnr` skip desktop setup. `dev` imports the signing key from Headless.
+`app` and `rnr` skip the automatic signing-key import; provide a key separately if you sign commits.
 On `dev`, supply `CONTEXT7_API_KEY` and `GITHUB_MCP_TOKEN` if you use those MCP servers.
 
 From an existing checkout, run `./bootstrap --source "$PWD"`.

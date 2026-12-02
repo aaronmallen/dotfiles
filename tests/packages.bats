@@ -113,10 +113,12 @@ EOF
       (has("1password") or has("discord") or has("ruby") | not)' "$BATS_TEST_TMPDIR/list"
     cm --override-data "$(data "$profile" linux apt)" managed --include scripts >"$BATS_TEST_TMPDIR/scripts"
     grep -q 'install-packages.zsh' "$BATS_TEST_TMPDIR/scripts"
-    run ! grep -E 'import-gpg|install-fonts|store-op-headless' "$BATS_TEST_TMPDIR/scripts"
+    run ! grep -E 'install-fonts|store-op-headless' "$BATS_TEST_TMPDIR/scripts"
     if [[ "$profile" == dev ]]; then
+      grep -q 'import-gpg-keys.sh' "$BATS_TEST_TMPDIR/scripts"
       grep -q 'setup-ai-harness' "$BATS_TEST_TMPDIR/scripts"
     else
+      run ! grep -q 'import-gpg-keys.sh' "$BATS_TEST_TMPDIR/scripts"
       run ! grep -q 'setup-ai-harness' "$BATS_TEST_TMPDIR/scripts"
     fi
   done

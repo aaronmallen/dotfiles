@@ -1,7 +1,10 @@
 **/README.md
 
-{{ if has .profile (list "app" "dev" "rnr") }}
+{{ if has .profile (list "app" "rnr") }}
 .chezmoiscripts/import-gpg-keys.sh
+{{ end }}
+
+{{ if has .profile (list "app" "dev" "rnr") }}
 .chezmoiscripts/install-fonts.sh
 .chezmoiscripts/setup-finder.zsh
 .chezmoiscripts/setup-power.zsh
