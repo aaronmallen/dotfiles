@@ -40,6 +40,14 @@ case "$name:$*" in
   systemctl:"enable --now tailscaled.service")
     touch "$BOOT_STATE/tailscaled"
     ;;
+  tailscale:"up --timeout=2m")
+    [ "${FAIL_TAILSCALE_LOGIN:-no}" != yes ] || exit 1
+    touch "$BOOT_STATE/tailscale-connected"
+    ;;
+  defaults:write*)
+    touch "$BOOT_STATE/tailscale-login"
+    ;;
+  open:"-a Tailscale") ;;
   systemctl:"--user daemon-reload") ;;
   systemctl:"--user enable rex.service rex.socket")
     touch "$BOOT_STATE/rex-enabled"
@@ -52,7 +60,7 @@ case "$name:$*" in
 esac
 EOF
   chmod +x "$BATS_TEST_TMPDIR/bin/stub"
-  for command in systemctl loginctl sudo rex; do
+  for command in systemctl loginctl sudo rex tailscale defaults open; do
     ln -s stub "$BATS_TEST_TMPDIR/bin/$command"
   done
   export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
@@ -63,15 +71,13 @@ EOF
     >"$BATS_TEST_TMPDIR/boot.sh"
 }
 
-@test "boot setup renders only on Linux and skips systems without systemd" {
+@test "boot setup skips unsupported systems and Linux without systemd" {
   hook="$ROOT/home/.chezmoiscripts/run_after_setup-boot-services.sh.tmpl"
-  for os in darwin freebsd; do
-    run render personal "$os" brew "$hook"
-    [ "$status" -eq 0 ]
-    [ -z "$output" ]
-    run render personal "$os" brew "$ROOT/home/.chezmoiignore"
-    [[ "$output" == *".config/systemd/user/rex.service.d/zz-dotfiles-tailscale.conf"* ]]
-  done
+  run render personal freebsd brew "$hook"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  run render personal freebsd brew "$ROOT/home/.chezmoiignore"
+  [[ "$output" == *".config/systemd/user/rex.service.d/zz-dotfiles-tailscale.conf"* ]]
   boot_fixture
   sh -n "$BATS_TEST_TMPDIR/rendered.sh"
   shellcheck "$BATS_TEST_TMPDIR/rendered.sh"
@@ -92,6 +98,7 @@ EOF
     [ "$status" -eq 0 ]
     [[ "$output" == *"Rex handover pending"* ]]
     [ -f "$BOOT_STATE/tailscaled" ]
+    [ -f "$BOOT_STATE/tailscale-connected" ]
     [ -f "$BOOT_STATE/rex-enabled" ]
     [ -f "$BOOT_STATE/linger" ]
     cmp "$BATS_TEST_TMPDIR/server-before" "$BOOT_STATE/server"
@@ -101,22 +108,26 @@ EOF
   run ! grep -E '(^rex |--user .*--now| (stop|start|restart|kill) )' "$BOOT_LOG"
 }
 
-@test "missing software skips only its own boot setup and retries later" {
+@test "missing Tailscale fails setup and missing Rex retries later" {
   boot_fixture
   export TAILSCALED_LOAD=not-found
   rm "$BATS_TEST_TMPDIR/bin/rex"
   run sh "$BATS_TEST_TMPDIR/boot.sh"
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"skipping tailscaled"* ]]
-  [[ "$output" == *"skipping Rex"* ]]
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"tailscaled is missing"* ]]
   [ ! -e "$BOOT_STATE/tailscaled" ]
   [ ! -e "$BOOT_STATE/rex-enabled" ]
 
+  unset TAILSCALED_LOAD
+  run sh "$BATS_TEST_TMPDIR/boot.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"skipping Rex"* ]]
+  [ -e "$BOOT_STATE/tailscale-connected" ]
   ln -s stub "$BATS_TEST_TMPDIR/bin/rex"
   run sh "$BATS_TEST_TMPDIR/boot.sh"
   [ "$status" -eq 0 ]
   [ -e "$BOOT_STATE/rex-enabled" ]
-  [ ! -e "$BOOT_STATE/tailscaled" ]
+  [ -e "$BOOT_STATE/tailscaled" ]
 }
 
 @test "unavailable user manager and missing units leave Rex setup pending" {
@@ -137,13 +148,13 @@ EOF
   done
 }
 
-@test "sudo failure reports incomplete boot setup without failing the apply" {
+@test "sudo failure stops boot setup before connecting Tailscale" {
   boot_fixture
   export DENY_SUDO=yes
   run sh "$BATS_TEST_TMPDIR/boot.sh"
-  [ "$status" -eq 0 ]
+  [ "$status" -ne 0 ]
   [[ "$output" == *"could not enable/start tailscaled"* ]]
-  [[ "$output" == *"could not enable lingering"* ]]
+  [ ! -e "$BOOT_STATE/tailscale-connected" ]
   [ ! -e "$BOOT_STATE/rex-enabled" ]
 }
 
@@ -154,9 +165,6 @@ EOF
   [ "$status" -eq 0 ]
   [ -f "$BOOT_STATE/avahi" ]
 
-  run env DENY_SUDO=yes sh "$BATS_TEST_TMPDIR/boot.sh"
-  [[ "$output" == *"could not enable/start Avahi"* ]]
-
   export AVAHI_LOAD=not-found
   run sh "$BATS_TEST_TMPDIR/boot.sh"
   [[ "$output" == *"skipping Avahi"* ]]
@@ -166,6 +174,30 @@ EOF
     [ "$status" -eq 0 ]
     [[ "$output" != *avahi-daemon* ]]
   done
+}
+
+@test "Tailscale login failures stop setup instead of silently skipping sign-in" {
+  boot_fixture
+  run env FAIL_TAILSCALE_LOGIN=yes sh "$BATS_TEST_TMPDIR/boot.sh"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"sign-in is needed"* ]]
+  [ ! -e "$BOOT_STATE/rex-enabled" ]
+}
+
+@test "macOS enables Tailscale at login and connects using the app CLI" {
+  boot_fixture
+  render personal darwin brew "$ROOT/home/.chezmoiscripts/run_after_setup-boot-services.sh.tmpl" \
+    >"$BATS_TEST_TMPDIR/mac.sh"
+  sed "s|/Applications/Tailscale.app/Contents/MacOS/Tailscale|$BATS_TEST_TMPDIR/bin/tailscale|g" \
+    "$BATS_TEST_TMPDIR/mac.sh" >"$BATS_TEST_TMPDIR/mac-test.sh"
+  shellcheck "$BATS_TEST_TMPDIR/mac.sh"
+  run sh "$BATS_TEST_TMPDIR/mac-test.sh"
+  [ "$status" -eq 0 ]
+  [ -e "$BOOT_STATE/tailscale-login" ]
+  [ -e "$BOOT_STATE/tailscale-connected" ]
+  grep -F 'TailscaleStartOnLogin -bool true' "$BOOT_LOG"
+  grep -Fx 'open -a Tailscale' "$BOOT_LOG"
+  run ! grep -E 'systemctl|^sudo ' "$BOOT_LOG"
 }
 
 @test "Rex drop-in applies repeatedly without overwriting existing overrides" {

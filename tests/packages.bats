@@ -34,6 +34,48 @@ bats_require_minimum_version 1.5.0
   done
 }
 
+@test "APT installs the Tailscale system package before the package list and skips repeated setup" {
+  export PACKAGE_LOG="$BATS_TEST_TMPDIR/package-log"
+  bin="$BATS_TEST_TMPDIR/package-bin"
+  mkdir -p "$bin" "$HOME/.config/apt"
+  printf 'tailscale\n' >"$HOME/.config/apt/aptfile"
+  cat >"$bin/stub" <<'EOF'
+#!/bin/sh
+echo "${0##*/} $*" >>"$PACKAGE_LOG"
+case "${0##*/}" in
+  dpkg-query)
+    if [ "${TAILSCALE_INSTALLED:-no}" = yes ]; then printf 'install ok installed'; else exit 1; fi
+    ;;
+  curl)
+    test "$*" = "-fsSL https://tailscale.com/install.sh -o $4" || exit 1
+    printf 'echo install-tailscale >>"$PACKAGE_LOG"\n' >"$4"
+    ;;
+  xargs)
+    read -r package <"$2"
+    shift 2
+    "$@" "$package"
+    ;;
+  sudo|mise) ;;
+  *) exit 1 ;;
+esac
+EOF
+  chmod +x "$bin/stub"
+  for command in dpkg-query curl sudo mise xargs; do
+    ln -s stub "$bin/$command"
+  done
+  render dev linux apt "$ROOT/home/.chezmoiscripts/run_onchange_after_install-packages.zsh.tmpl" \
+    >"$BATS_TEST_TMPDIR/packages.sh"
+  run env PATH="$bin:$PATH" zsh -f "$BATS_TEST_TMPDIR/packages.sh"
+  [ "$status" -eq 0 ]
+  grep -Fx install-tailscale "$PACKAGE_LOG"
+  grep -Fx 'sudo apt-get install -y tailscale' "$PACKAGE_LOG"
+  awk '/install-tailscale/ { installed = 1 } /sudo apt-get update/ { if (!installed) exit 1 }' "$PACKAGE_LOG"
+  : >"$PACKAGE_LOG"
+  run env PATH="$bin:$PATH" TAILSCALE_INSTALLED=yes zsh -f "$BATS_TEST_TMPDIR/packages.sh"
+  [ "$status" -eq 0 ]
+  run ! grep -q install-tailscale "$PACKAGE_LOG"
+}
+
 @test "APT selects Ghostty only on supported Ubuntu releases" {
   for release in ubuntu:24.04 ubuntu:26.04 debian:13; do
     overrides=$(data personal linux apt | jq --arg distro "${release%:*}" --arg version "${release#*:}" \

@@ -22,6 +22,14 @@ command -v brew > /dev/null \
 # {{ output "cat" "/etc/os-release" | trim }}
 APTFILE="${HOME}/.config/apt/aptfile"
 if [[ -f "${APTFILE}" ]]; then
+  if [[ "$(dpkg-query -W -f='${Status}' tailscale 2>/dev/null || true)" != "install ok installed" ]]; then
+    installer=$(mktemp)
+    trap 'rm -f "$installer"' EXIT
+    curl -fsSL https://tailscale.com/install.sh -o "$installer"
+    sh "$installer"
+    rm -f "$installer"
+    trap - EXIT
+  fi
   sudo apt-get update
   xargs -a "${APTFILE}" sudo apt-get install -y
 fi

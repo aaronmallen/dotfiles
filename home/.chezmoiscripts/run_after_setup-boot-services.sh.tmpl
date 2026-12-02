@@ -11,9 +11,13 @@ fi
 if [ "$(systemctl show tailscaled.service --property=LoadState --value 2>/dev/null)" = loaded ]; then
   if ! sudo systemctl enable --now tailscaled.service; then
     echo "Boot services: could not enable/start tailscaled; retry chezmoi apply after fixing the error." >&2
+    exit 1
   fi
+  echo "Tailscale: connecting; if sign-in is needed, open the URL below in a browser on any device."
+  sudo tailscale up --timeout=2m
 else
-  echo "Boot services: skipping tailscaled; its service is not installed."
+  echo "Boot services: tailscaled is missing; install the Tailscale system package and retry chezmoi apply." >&2
+  exit 1
 fi
 
 {{ if eq .profile "dev" -}}
@@ -69,5 +73,13 @@ fi
 echo "Boot services: Rex service and socket enabled for boot, with Tailscale."
 echo "Rex handover pending until its next start: no server or socket was started, stopped, or restarted."
 echo "Keep current sessions running; after you finish them, reboot when ready to hand over to systemd."
-echo "First-time authorization is interactive: run sudo tailscale up for the host and follow Rex's Tailscale login URL in journalctl --user -u rex.service."
+echo "For Rex authorization, follow its Tailscale login URL in journalctl --user -u rex.service."
+{{ else if eq .chezmoi.os "darwin" -}}
+#!/bin/sh
+set -eu
+
+defaults write "$HOME/Library/Preferences/io.tailscale.ipn.macsys.plist" TailscaleStartOnLogin -bool true
+open -a Tailscale
+echo "Tailscale: connecting; complete any macOS setup prompts and open the sign-in URL below if requested."
+/Applications/Tailscale.app/Contents/MacOS/Tailscale up --timeout=2m
 {{ end -}}

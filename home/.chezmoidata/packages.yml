@@ -632,6 +632,7 @@ packages:
   tailscale:
     profiles:
       - default
+    apt: tailscale
     aur: tailscale
     brew:
       cask: tailscale-app
