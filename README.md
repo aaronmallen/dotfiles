@@ -116,8 +116,8 @@ On `dev`, fnox supplies `CONTEXT7_API_KEY`, `GITHUB_TOKEN`, and `GITHUB_MCP_TOKE
 
 Setup installs the Tailscale system package on APT hosts, enables its service on Linux, and enables the Mac app
 at login. It connects Tailscale and prompts for sign-in when needed. Open the login URL on any device; on a fresh
-Mac, also complete the app's system approval prompts. Sign-in times out after two minutes; rerun `chezmoi apply`
-to retry. Existing connections keep their settings.
+Mac, also complete the app's system approval prompts. Setup waits for sign-in to finish.
+It runs `tailscale up` without flags to preserve existing connection settings.
 
 From an existing checkout, run `./bootstrap --source "$PWD"`.
 Apply processes `.chezmoiremove` and runs the package hooks, including upgrades and package cleanup.

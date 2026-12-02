@@ -14,7 +14,7 @@ if [ "$(systemctl show tailscaled.service --property=LoadState --value 2>/dev/nu
     exit 1
   fi
   echo "Tailscale: connecting; if sign-in is needed, open the URL below in a browser on any device."
-  sudo tailscale up --timeout=2m
+  sudo tailscale up
 else
   echo "Boot services: tailscaled is missing; install the Tailscale system package and retry chezmoi apply." >&2
   exit 1
@@ -81,5 +81,5 @@ set -eu
 defaults write "$HOME/Library/Preferences/io.tailscale.ipn.macsys.plist" TailscaleStartOnLogin -bool true
 open -a Tailscale
 echo "Tailscale: connecting; complete any macOS setup prompts and open the sign-in URL below if requested."
-/Applications/Tailscale.app/Contents/MacOS/Tailscale up --timeout=2m
+/Applications/Tailscale.app/Contents/MacOS/Tailscale up
 {{ end -}}

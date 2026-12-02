@@ -40,7 +40,7 @@ case "$name:$*" in
   systemctl:"enable --now tailscaled.service")
     touch "$BOOT_STATE/tailscaled"
     ;;
-  tailscale:"up --timeout=2m")
+  tailscale:up)
     [ "${FAIL_TAILSCALE_LOGIN:-no}" != yes ] || exit 1
     touch "$BOOT_STATE/tailscale-connected"
     ;;
