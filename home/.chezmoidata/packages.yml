@@ -151,6 +151,12 @@ packages:
       codex:
         version: latest
         minimum_release_age: "0d"
+  colibri-social:
+    profiles:
+      - personal
+    aur: colibri-social-bin
+    brew:
+      cask: colibri-social/tap/colibri-social
   colorslurp:
     profiles:
       - personal
