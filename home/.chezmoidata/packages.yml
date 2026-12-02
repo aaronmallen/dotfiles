@@ -74,6 +74,13 @@ packages:
       - work
     mise:
       aube: latest
+  avahi:
+    profiles:
+      - dev
+    platforms:
+      - linux
+    apt: avahi-daemon
+    aur: avahi
   balenaetcher:
     profiles:
       - personal

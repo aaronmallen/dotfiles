@@ -14,7 +14,7 @@ setup_fnox() (
   export FNOX_CONFIG_DIR="$work"
 
   if [[ -f "$config_dir/age.toml" ]]; then
-    fnox --no-daemon --non-interactive -c "$config_dir/age.toml" get OP_SERVICE_ACCOUNT_TOKEN >/dev/null
+    env -u OP_SERVICE_ACCOUNT_TOKEN fnox --no-daemon --non-interactive -c "$config_dir/age.toml" get OP_SERVICE_ACCOUNT_TOKEN >/dev/null
     exit 0
   fi
 
@@ -34,7 +34,12 @@ setup_fnox() (
   fi
 
   if [[ ! -e "$config_dir/age.txt" ]]; then
-    age-keygen -o "$config_dir/age.txt" 2>/dev/null
+    age-keygen -pq=false -o "$config_dir/age.txt" 2>/dev/null
+  elif [[ "$(age-keygen -y "$config_dir/age.txt")" == age1pq* ]]; then
+    backup=$(mktemp "$config_dir/age.txt.pq.XXXXXX")
+    cp "$config_dir/age.txt" "$backup"
+    age-keygen -pq=false -o "$work/age.txt" 2>/dev/null
+    mv "$work/age.txt" "$config_dir/age.txt"
   fi
   chmod 600 "$config_dir/age.txt"
   recipient=$(age-keygen -y "$config_dir/age.txt")
@@ -45,7 +50,8 @@ recipients = ["$recipient"]
 key_file = $(jq -n --arg path "$config_dir/age.txt" '$path')
 EOF
   printf '%s' "$token" | fnox --no-daemon -c "$work/age.toml" set OP_SERVICE_ACCOUNT_TOKEN --provider age >/dev/null
-  [[ "$(fnox --no-daemon --non-interactive -c "$work/age.toml" get OP_SERVICE_ACCOUNT_TOKEN)" == "$token" ]]
+  decrypted=$(env -u OP_SERVICE_ACCOUNT_TOKEN fnox --no-daemon --non-interactive -c "$work/age.toml" get OP_SERVICE_ACCOUNT_TOKEN)
+  [[ "$decrypted" == "$token" ]]
   unset token
   chmod 600 "$work/age.toml"
   mv "$work/age.toml" "$config_dir/age.toml"

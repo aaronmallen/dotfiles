@@ -16,6 +16,16 @@ else
   echo "Boot services: skipping tailscaled; its service is not installed."
 fi
 
+{{ if eq .profile "dev" -}}
+if [ "$(systemctl show avahi-daemon.service --property=LoadState --value 2>/dev/null)" = loaded ]; then
+  if ! sudo systemctl enable --now avahi-daemon.service; then
+    echo "Boot services: could not enable/start Avahi; retry chezmoi apply after fixing the error." >&2
+  fi
+else
+  echo "Boot services: skipping Avahi; its service is not installed."
+fi
+
+{{ end -}}
 if [ ! -x /usr/bin/rex ]; then
   echo "Boot services: skipping Rex; /usr/bin/rex is not installed."
   exit 0

@@ -25,6 +25,12 @@ case "$name:$*" in
   systemctl:"show tailscaled.service"*)
     echo "${TAILSCALED_LOAD:-loaded}"
     ;;
+  systemctl:"show avahi-daemon.service"*)
+    echo "${AVAHI_LOAD:-loaded}"
+    ;;
+  systemctl:"enable --now avahi-daemon.service")
+    touch "$BOOT_STATE/avahi"
+    ;;
   systemctl:"--user show-environment")
     [ "${NO_USER_MANAGER:-no}" != yes ]
     ;;
@@ -50,7 +56,7 @@ EOF
     ln -s stub "$BATS_TEST_TMPDIR/bin/$command"
   done
   export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
-  render personal linux apt "$ROOT/home/.chezmoiscripts/run_after_setup-boot-services.sh.tmpl" \
+  render "${1:-personal}" linux apt "$ROOT/home/.chezmoiscripts/run_after_setup-boot-services.sh.tmpl" \
     >"$BATS_TEST_TMPDIR/rendered.sh"
   # Redirect only the absolute binary check to the fixture; never run live services.
   sed "s|/usr/bin/rex|$BATS_TEST_TMPDIR/bin/rex|g" "$BATS_TEST_TMPDIR/rendered.sh" \
@@ -139,6 +145,27 @@ EOF
   [[ "$output" == *"could not enable/start tailscaled"* ]]
   [[ "$output" == *"could not enable lingering"* ]]
   [ ! -e "$BOOT_STATE/rex-enabled" ]
+}
+
+@test "dev enables Avahi before checking for Rex and reports failures" {
+  boot_fixture dev
+  rm "$BATS_TEST_TMPDIR/bin/rex"
+  run sh "$BATS_TEST_TMPDIR/boot.sh"
+  [ "$status" -eq 0 ]
+  [ -f "$BOOT_STATE/avahi" ]
+
+  run env DENY_SUDO=yes sh "$BATS_TEST_TMPDIR/boot.sh"
+  [[ "$output" == *"could not enable/start Avahi"* ]]
+
+  export AVAHI_LOAD=not-found
+  run sh "$BATS_TEST_TMPDIR/boot.sh"
+  [[ "$output" == *"skipping Avahi"* ]]
+
+  for profile in app personal rnr work; do
+    run render "$profile" linux apt "$ROOT/home/.chezmoiscripts/run_after_setup-boot-services.sh.tmpl"
+    [ "$status" -eq 0 ]
+    [[ "$output" != *avahi-daemon* ]]
+  done
 }
 
 @test "Rex drop-in applies repeatedly without overwriting existing overrides" {

@@ -43,6 +43,16 @@ for path in sys.argv[1:]:
 PY
 }
 
+@test "bootstrap preserves an unused post-quantum key and creates a compatible identity" {
+  mkdir -p "$XDG_CONFIG_HOME/fnox"
+  age-keygen -o "$XDG_CONFIG_HOME/fnox/age.txt" 2>/dev/null
+  cp "$XDG_CONFIG_HOME/fnox/age.txt" "$BATS_TEST_TMPDIR/original-key"
+  run env OP_SERVICE_ACCOUNT_TOKEN=bootstrap-test-token bash "$ROOT/home/.setup-fnox.sh"
+  [ "$status" -eq 0 ]
+  cmp "$BATS_TEST_TMPDIR/original-key" "$XDG_CONFIG_HOME"/fnox/age.txt.pq.*
+  [ "$(fnox --no-daemon -c "$XDG_CONFIG_HOME/fnox/age.toml" get OP_SERVICE_ACCOUNT_TOKEN)" = bootstrap-test-token ]
+}
+
 @test "bootstrap reads the token from a terminal without echoing it" {
   python3 - "$ROOT/home/.setup-fnox.sh" <<'PY'
 import errno, os, pty, select, signal, sys, time
@@ -94,7 +104,7 @@ PY
   env OP_SERVICE_ACCOUNT_TOKEN=bootstrap-test-token bash "$ROOT/home/.setup-fnox.sh"
   cp "$XDG_CONFIG_HOME/fnox/age.toml" "$BATS_TEST_TMPDIR/config"
   rm "$XDG_CONFIG_HOME/fnox/age.txt"
-  run bash "$ROOT/home/.setup-fnox.sh"
+  run env OP_SERVICE_ACCOUNT_TOKEN=bootstrap-test-token bash "$ROOT/home/.setup-fnox.sh"
   [ "$status" -ne 0 ]
   cmp "$XDG_CONFIG_HOME/fnox/age.toml" "$BATS_TEST_TMPDIR/config"
   [ ! -e "$XDG_CONFIG_HOME/fnox/age.txt" ]
