@@ -306,11 +306,18 @@ packages:
       formula: gnupg
   google-chrome:
     profiles:
+      - dev
       - personal
       - work
     aur: google-chrome
     brew:
       cask: google-chrome
+  google-chrome-stable:
+    profiles:
+      - dev
+    platforms:
+      - linux
+    apt: google-chrome-stable
   google-drive:
     profiles:
       - personal

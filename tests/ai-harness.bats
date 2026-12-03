@@ -2,6 +2,23 @@
 
 load helper
 
+@test "dev MCP launches headless isolated Chrome while desktop profiles keep visible windows" {
+  for platform in linux:apt linux:yay darwin:brew; do
+    for profile in dev personal work; do
+      cm --override-data "$(data "$profile" "${platform%:*}" "${platform#*:}")" \
+        execute-template '{{ includeTemplate "ai.yml.tmpl" . | fromYaml | toJson }}' >"$BATS_TEST_TMPDIR/ai.json"
+      jq -e --arg profile "$profile" --arg platform "$platform" '
+        .ai.mcp_servers["chrome-devtools"].command ==
+        (["npx", "-y", "chrome-devtools-mcp@latest"] +
+          if $profile == "dev" then
+            ["--headless", "--isolated"] +
+            if $platform == "linux:apt" then ["--executablePath=/usr/bin/google-chrome-stable"] else [] end
+          else [] end)
+      ' "$BATS_TEST_TMPDIR/ai.json"
+    done
+  done
+}
+
 prepare_harness() {
   render work linux apt "$ROOT/home/.chezmoiscripts/run_after_setup-ai-harness.zsh.tmpl" |
     sed '/^if command -v claude /,$d' >"$BATS_TEST_TMPDIR/harness.zsh"

@@ -6,7 +6,7 @@ ai:
     atlassian:
       url: https://mcp.atlassian.com/v2/mcp
     chrome-devtools:
-      command: [npx, -y, chrome-devtools-mcp@latest]
+      command: [npx, -y, chrome-devtools-mcp@latest{{ if eq .profile "dev" }}, --headless, --isolated{{ if and (eq .chezmoi.os "linux") (eq .packageManager "apt") }}, --executablePath=/usr/bin/google-chrome-stable{{ end }}{{ end }}]
       environment:
         NPM_CONFIG_CACHE: {{ printf "%s/%s/javascript/npm" (env "HOME") (ternary "Library/Caches" ".cache" (eq .chezmoi.os "darwin")) | quote }}
     cloudflare:

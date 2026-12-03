@@ -22,6 +22,23 @@ command -v brew > /dev/null \
 # {{ output "cat" "/etc/os-release" | trim }}
 APTFILE="${HOME}/.config/apt/aptfile"
 if [[ -f "${APTFILE}" ]]; then
+{{ if hasKey (includeTemplate "packages" . | fromJson) "google-chrome-stable" -}}
+  if [[ "$(dpkg --print-architecture)" != amd64 ]]; then
+    echo 'Google Chrome requires amd64 on APT hosts.' >&2
+    exit 1
+  fi
+  if [[ ! -s /usr/share/keyrings/google-chrome.gpg || ! -s /etc/apt/sources.list.d/google-chrome.list ]]; then
+    chrome_repo=$(mktemp -d)
+    trap 'rm -rf "$chrome_repo"' EXIT
+    curl -fsSL https://dl.google.com/linux/linux_signing_key.pub -o "$chrome_repo/google.asc"
+    gpg --batch --yes --dearmor --output "$chrome_repo/google.gpg" "$chrome_repo/google.asc"
+    sudo install -m 644 "$chrome_repo/google.gpg" /usr/share/keyrings/google-chrome.gpg
+    printf '%s\n' 'deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main' > "$chrome_repo/google-chrome.list"
+    sudo install -m 644 "$chrome_repo/google-chrome.list" /etc/apt/sources.list.d/google-chrome.list
+    rm -rf "$chrome_repo"
+    trap - EXIT
+  fi
+{{ end -}}
   if [[ "$(dpkg-query -W -f='${Status}' tailscale 2>/dev/null || true)" != "install ok installed" ]]; then
     installer=$(mktemp)
     trap 'rm -f "$installer"' EXIT

@@ -63,7 +63,7 @@ EOF
   for command in dpkg-query curl sudo mise xargs; do
     ln -s stub "$bin/$command"
   done
-  render dev linux apt "$ROOT/home/.chezmoiscripts/run_onchange_after_install-packages.zsh.tmpl" \
+  render app linux apt "$ROOT/home/.chezmoiscripts/run_onchange_after_install-packages.zsh.tmpl" \
     >"$BATS_TEST_TMPDIR/packages.sh"
   run env PATH="$bin:$PATH" zsh -f "$BATS_TEST_TMPDIR/packages.sh"
   [ "$status" -eq 0 ]
@@ -87,6 +87,98 @@ EOF
       run ! grep -Fx ghostty "$BATS_TEST_TMPDIR/aptfile"
     fi
   done
+}
+
+@test "Chrome installs on dev without changing desktop package lists" {
+  for profile in app dev personal rnr work; do
+    render "$profile" linux apt "$ROOT/home/private_dot_config/private_apt/private_aptfile.tmpl" >"$BATS_TEST_TMPDIR/aptfile"
+    render "$profile" linux yay "$ROOT/home/private_dot_config/private_aur/private_aurfile.tmpl" >"$BATS_TEST_TMPDIR/aurfile"
+    render "$profile" darwin brew "$ROOT/home/private_dot_config/private_homebrew/private_Brewfile.tmpl" >"$BATS_TEST_TMPDIR/Brewfile"
+    if [[ "$profile" == dev ]]; then
+      grep -Fx google-chrome-stable "$BATS_TEST_TMPDIR/aptfile"
+    else
+      run ! grep -q google-chrome "$BATS_TEST_TMPDIR/aptfile"
+    fi
+    case "$profile" in
+    dev | personal | work)
+      grep -Fx google-chrome "$BATS_TEST_TMPDIR/aurfile"
+      grep -Fx 'cask "google-chrome"' "$BATS_TEST_TMPDIR/Brewfile"
+      ;;
+    *)
+      run ! grep -q google-chrome "$BATS_TEST_TMPDIR/aurfile"
+      run ! grep -q google-chrome "$BATS_TEST_TMPDIR/Brewfile"
+      ;;
+    esac
+    render "$profile" linux apt "$ROOT/home/.chezmoiscripts/run_onchange_after_install-packages.zsh.tmpl" >"$BATS_TEST_TMPDIR/hook"
+    if [[ "$profile" == dev ]]; then
+      grep -q dl.google.com "$BATS_TEST_TMPDIR/hook"
+    else
+      run ! grep -q dl.google.com "$BATS_TEST_TMPDIR/hook"
+    fi
+  done
+}
+
+@test "APT configures Chrome before installing and skips an existing repository" {
+  export CHROME_LOG="$BATS_TEST_TMPDIR/chrome-log"
+  bin="$BATS_TEST_TMPDIR/package-bin"
+  mkdir -p "$bin" "$HOME/.config/apt" "$BATS_TEST_TMPDIR/keyrings" "$BATS_TEST_TMPDIR/sources"
+  printf 'google-chrome-stable\n' >"$HOME/.config/apt/aptfile"
+  cat >"$bin/stub" <<'EOF'
+#!/bin/sh
+echo "${0##*/} $*" >>"$CHROME_LOG"
+case "${0##*/}" in
+  dpkg) printf '%s\n' "${CHROME_ARCH:-amd64}" ;;
+  dpkg-query) printf 'install ok installed' ;;
+  curl)
+    test "$2" = https://dl.google.com/linux/linux_signing_key.pub || exit 1
+    test "${CURL_FAIL:-no}" = no || exit 22
+    printf 'test signing key\n' >"$4"
+    ;;
+  gpg) cp "$6" "$5" ;;
+  sudo)
+    case "$1" in
+      install) "$@" ;;
+      apt-get) ;;
+      *) exit 1 ;;
+    esac
+    ;;
+  xargs)
+    read -r package <"$2"
+    shift 2
+    "$@" "$package"
+    ;;
+  mise) ;;
+  *) exit 1 ;;
+esac
+EOF
+  chmod +x "$bin/stub"
+  for command in dpkg dpkg-query curl gpg sudo xargs mise; do
+    ln -s stub "$bin/$command"
+  done
+  render dev linux apt "$ROOT/home/.chezmoiscripts/run_onchange_after_install-packages.zsh.tmpl" |
+    sed -e "s|/usr/share/keyrings|$BATS_TEST_TMPDIR/keyrings|g" \
+      -e "s|/etc/apt/sources.list.d|$BATS_TEST_TMPDIR/sources|g" >"$BATS_TEST_TMPDIR/packages.sh"
+  run env PATH="$bin:$PATH" CHROME_ARCH=arm64 zsh -f "$BATS_TEST_TMPDIR/packages.sh"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"requires amd64"* ]]
+  run ! grep -q '^sudo ' "$CHROME_LOG"
+  : >"$CHROME_LOG"
+  run env PATH="$bin:$PATH" CURL_FAIL=yes zsh -f "$BATS_TEST_TMPDIR/packages.sh"
+  [ "$status" -ne 0 ]
+  run ! grep -q '^sudo ' "$CHROME_LOG"
+  : >"$CHROME_LOG"
+  run env PATH="$bin:$PATH" zsh -f "$BATS_TEST_TMPDIR/packages.sh"
+  [ "$status" -eq 0 ]
+  [ -s "$BATS_TEST_TMPDIR/keyrings/google-chrome.gpg" ]
+  grep -Fx "deb [arch=amd64 signed-by=$BATS_TEST_TMPDIR/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" \
+    "$BATS_TEST_TMPDIR/sources/google-chrome.list"
+  grep -Fx 'sudo apt-get install -y google-chrome-stable' "$CHROME_LOG"
+  awk '/sudo install.*google-chrome.list/ { configured = 1 } /sudo apt-get/ { if (!configured) exit 1 }' "$CHROME_LOG"
+  : >"$CHROME_LOG"
+  run env PATH="$bin:$PATH" zsh -f "$BATS_TEST_TMPDIR/packages.sh"
+  [ "$status" -eq 0 ]
+  run ! grep -E '^(curl|gpg|sudo install) ' "$CHROME_LOG"
+  grep -Fx 'sudo apt-get install -y google-chrome-stable' "$CHROME_LOG"
 }
 
 @test "generated lists stay sorted and retain installer options" {
