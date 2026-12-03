@@ -96,6 +96,15 @@ packages:
       - default
     mise:
       bat-extras: latest
+  bc:
+    profiles:
+      - dev
+    platforms:
+      - linux
+    apt: bc
+    aur: bc
+    brew:
+      formula: bc
   bruno:
     profiles:
       - personal
