@@ -431,6 +431,15 @@ packages:
       - default
     mise:
       lsd: latest
+  lsof:
+    profiles:
+      - dev
+    platforms:
+      - linux
+    apt: lsof
+    aur: lsof
+    brew:
+      formula: lsof
   mas:
     profiles:
       - personal
