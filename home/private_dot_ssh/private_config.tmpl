@@ -1,6 +1,7 @@
 Host *
   IdentityAgent none
   AddKeysToAgent no
+  KexAlgorithms ^mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com
 
 {{- $machine := has .chezmoi.hostname (list "aa-pc-01" "aa-pc-02" "aa-pc-03" "aa-nas-01" "aa-app-01" "aa-rnr-01" "aa-dev-01") }}
 {{ if and $machine (eq .email "hello@aaronmallen.me") -}}
