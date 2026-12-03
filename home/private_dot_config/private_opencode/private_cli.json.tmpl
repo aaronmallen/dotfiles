@@ -17,7 +17,7 @@
   },
   "attention": {
     "notifications": true,
-    "sound": true
+    "sound": {{ if eq .profile "dev" }}false{{ else }}true{{ end }}
   },
   "plugins": [
     "@prevalentware/opencode-loop-plugin",
