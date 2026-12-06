@@ -631,6 +631,12 @@ packages:
       - work
     mise:
       shellcheck: latest
+  signal:
+    profiles:
+      - personal
+    aur: signal-desktop
+    brew:
+      cask: signal
   slack:
     profiles:
       - work
