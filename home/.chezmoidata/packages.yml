@@ -137,6 +137,13 @@ packages:
       - default
     mise:
       chezmoi: latest
+  cifs-utils:
+    profiles:
+      - dev
+    platforms:
+      - linux
+    apt: cifs-utils
+    aur: cifs-utils
   claude-code:
     profiles:
       - dev
