@@ -1,4 +1,4 @@
-{{ if eq .profile "personal" -}}
+{{ if ne .profile "work" -}}
 {{ if eq .chezmoi.os "linux" -}}
 #!/usr/bin/env sh
 set -eu
