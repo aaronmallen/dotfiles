@@ -259,9 +259,8 @@ EOF
   cat >"$BATS_TEST_TMPDIR/bin/sudo" <<'EOF'
 #!/bin/sh
 case "$1" in
-  awk|cmp|tee) exec "$@" ;;
+  awk|cmp|tee|sh) exec "$@" ;;
   mkdir) exit 0 ;;
-  install) cat >"$NAS_CREDENTIALS" ;;
   systemctl) echo "$*" >>"$NAS_LOG" ;;
   mount)
     [ "$2" = /mnt/truenas/code ] || exit 1
@@ -277,9 +276,18 @@ EOF
 EOF
   chmod +x "$BATS_TEST_TMPDIR/bin/"*
   render personal linux paru "$ROOT/home/.chezmoiscripts/run_onchange_after_setup-nas-smb.sh.tmpl" |
-    sed "s|FSTAB=\"/etc/fstab\"|FSTAB=\"$FSTAB_TEST\"|" >"$BATS_TEST_TMPDIR/nas.sh"
+    sed -e "s|FSTAB=\"/etc/fstab\"|FSTAB=\"$FSTAB_TEST\"|" \
+      -e "s|/etc/smbcredentials-truenas|$NAS_CREDENTIALS|g" >"$BATS_TEST_TMPDIR/nas.sh"
   env PATH="$BATS_TEST_TMPDIR/bin:$PATH" sh "$BATS_TEST_TMPDIR/nas.sh"
-  grep -Fx "password=$OP_TEST_PASSWORD" "$NAS_CREDENTIALS"
+  python3 - <<'PY'
+import os
+import stat
+from pathlib import Path
+
+credentials = Path(os.environ["NAS_CREDENTIALS"])
+assert credentials.read_text() == f'username=test\npassword={os.environ["OP_TEST_PASSWORD"]}\n'
+assert stat.S_IMODE(credentials.stat().st_mode) == 0o600
+PY
   [ ! -e injected ]
   [ "$(grep -c '^//aa-nas-01.local/documents ' "$FSTAB_TEST")" -eq 1 ]
   [ "$(grep -c '^//aa-nas-01.local/code ' "$FSTAB_TEST")" -eq 1 ]
@@ -288,10 +296,42 @@ EOF
   grep -q '^UUID=root / ext4 defaults 0 1$' "$FSTAB_TEST"
   grep -q '^//other/share /mnt/other cifs defaults 0 0$' "$FSTAB_TEST"
   cp "$FSTAB_TEST" "$BATS_TEST_TMPDIR/first-fstab"
+  export OP_TEST_PASSWORD="replacement password"
+  render personal linux paru "$ROOT/home/.chezmoiscripts/run_onchange_after_setup-nas-smb.sh.tmpl" |
+    sed -e "s|FSTAB=\"/etc/fstab\"|FSTAB=\"$FSTAB_TEST\"|" \
+      -e "s|/etc/smbcredentials-truenas|$NAS_CREDENTIALS|g" >"$BATS_TEST_TMPDIR/nas.sh"
   env PATH="$BATS_TEST_TMPDIR/bin:$PATH" sh "$BATS_TEST_TMPDIR/nas.sh"
+  python3 - <<'PY'
+import os
+import stat
+from pathlib import Path
+
+credentials = Path(os.environ["NAS_CREDENTIALS"])
+assert credentials.read_text() == f'username=test\npassword={os.environ["OP_TEST_PASSWORD"]}\n'
+assert stat.S_IMODE(credentials.stat().st_mode) == 0o600
+assert not list(credentials.parent.glob("credentials.*"))
+PY
   cmp "$FSTAB_TEST" "$BATS_TEST_TMPDIR/first-fstab"
   [ "$(grep -c '^mount /mnt/truenas/code$' "$NAS_LOG")" -eq 1 ]
   [ "$(grep -c '^systemctl daemon-reload$' "$NAS_LOG")" -eq 1 ]
+  cat >"$BATS_TEST_TMPDIR/bin/cat" <<'EOF'
+#!/bin/sh
+printf 'partial write'
+exit 1
+EOF
+  chmod +x "$BATS_TEST_TMPDIR/bin/cat"
+  run env PATH="$BATS_TEST_TMPDIR/bin:$PATH" sh "$BATS_TEST_TMPDIR/nas.sh"
+  [ "$status" -ne 0 ]
+  python3 - <<'PY'
+import os
+import stat
+from pathlib import Path
+
+credentials = Path(os.environ["NAS_CREDENTIALS"])
+assert credentials.read_text() == f'username=test\npassword={os.environ["OP_TEST_PASSWORD"]}\n'
+assert stat.S_IMODE(credentials.stat().st_mode) == 0o600
+assert not list(credentials.parent.glob("credentials.*"))
+PY
 }
 
 @test "macOS NAS setup passes the password through stdin and stops on keychain errors" {

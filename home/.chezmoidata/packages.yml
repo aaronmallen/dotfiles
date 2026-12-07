@@ -140,6 +140,7 @@ packages:
   cifs-utils:
     profiles:
       - dev
+      - personal
     platforms:
       - linux
     apt: cifs-utils
