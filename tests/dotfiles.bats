@@ -177,6 +177,30 @@ EOF
   done
 }
 
+@test "SSH prefers only key exchanges supported by the installed client" {
+  mkdir "$BATS_TEST_TMPDIR/bin"
+  cat >"$BATS_TEST_TMPDIR/bin/ssh" <<'EOF'
+#!/bin/sh
+[ "$*" = "-Q kex" ] || exit 1
+printf '%s\n' curve25519-sha256
+printf '%s' "$TEST_KEX" | tr ',' '\n'
+EOF
+  chmod +x "$BATS_TEST_TMPDIR/bin/ssh"
+  for expected in \
+    mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com \
+    sntrup761x25519-sha512@openssh.com \
+    ""; do
+    export TEST_KEX="$expected"
+    PATH="$BATS_TEST_TMPDIR/bin:$PATH" render personal linux apt \
+      "$ROOT/home/private_dot_ssh/private_config.tmpl" >"$BATS_TEST_TMPDIR/ssh"
+    if [ -n "$expected" ]; then
+      grep -Fx "  KexAlgorithms ^$expected" "$BATS_TEST_TMPDIR/ssh"
+    else
+      ! grep -q KexAlgorithms "$BATS_TEST_TMPDIR/ssh"
+    fi
+  done
+}
+
 @test "SSH uses local keys without an agent for every profile and platform" {
   for os in darwin linux; do
     if [ "$os" = darwin ]; then
