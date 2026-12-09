@@ -81,11 +81,6 @@ packages:
       - linux
     apt: avahi-daemon
     aur: avahi
-  balenaetcher:
-    profiles:
-      - personal
-    brew:
-      cask: balenaetcher
   bat:
     profiles:
       - default
@@ -227,6 +222,11 @@ packages:
       - work
     mise:
       github:docker/compose: latest
+  etcher:
+    profiles:
+      - personal
+    brew:
+      cask: etcher
   fd:
     profiles:
       - dev
