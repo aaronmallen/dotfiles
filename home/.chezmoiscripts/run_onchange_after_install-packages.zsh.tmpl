@@ -63,5 +63,10 @@ fi
 
 # Mise config hash: {{ include "private_dot_config/private_mise/private_config.toml.tmpl" | sha256sum }}
 if command -v mise > /dev/null; then
+  umask 022
+  mise_data_dir="${MISE_DATA_DIR:-${XDG_DATA_HOME:-${HOME}/.local/share}/mise}"
+  mkdir -p "$mise_data_dir/installs"
+  chmod go-w "$mise_data_dir"
+  find "$mise_data_dir/installs" -maxdepth 1 -type d -exec chmod go-w {} +
   mise install
 fi

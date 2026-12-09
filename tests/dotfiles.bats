@@ -478,6 +478,24 @@ EOF
   [ "$status" -eq 42 ]
 }
 
+@test "package hook secures pipx install parents under a group-writable umask" {
+  mkdir "$BATS_TEST_TMPDIR/bin"
+  export MISE_DATA_DIR="$BATS_TEST_TMPDIR/mise"
+  mkdir -p "$MISE_DATA_DIR/installs/copier"
+  chmod 775 "$MISE_DATA_DIR" "$MISE_DATA_DIR/installs" "$MISE_DATA_DIR/installs/copier"
+  printf '#!/bin/sh\nexit 0\n' >"$BATS_TEST_TMPDIR/bin/brew"
+  cat >"$BATS_TEST_TMPDIR/bin/mise" <<'EOF'
+#!/bin/sh
+set -e
+mkdir "$MISE_DATA_DIR/installs/copier/new"
+test "$(find "$MISE_DATA_DIR" -type d -perm -020 | wc -l | tr -d ' ')" = 0
+EOF
+  chmod +x "$BATS_TEST_TMPDIR/bin/brew" "$BATS_TEST_TMPDIR/bin/mise"
+  render dev linux brew "$ROOT/home/.chezmoiscripts/run_onchange_after_install-packages.zsh.tmpl" >"$BATS_TEST_TMPDIR/packages.zsh"
+  run env PATH="$BATS_TEST_TMPDIR/bin:$PATH" zsh -c 'umask 002; source "$1"' zsh "$BATS_TEST_TMPDIR/packages.zsh"
+  [ "$status" -eq 0 ]
+}
+
 @test "all-up stops when an update fails" {
   mkdir "$BATS_TEST_TMPDIR/bin"
   cat >"$BATS_TEST_TMPDIR/bin/stub" <<'EOF'
