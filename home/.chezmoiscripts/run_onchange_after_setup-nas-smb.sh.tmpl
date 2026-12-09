@@ -4,32 +4,32 @@
 set -eu
 
 FSTAB="/etc/fstab"
-sudo mkdir -p /mnt/truenas/documents /mnt/truenas/code
+sudo mkdir -p /mnt/aa-nas-01/documents /mnt/aa-nas-01/code
 printf 'username=%s\npassword=%s\n' {{ onepasswordRead "op://Headless/ije6iarnhk53jywhcspemjq57a/username" | shellQuote }} {{ onepasswordRead "op://Headless/ije6iarnhk53jywhcspemjq57a/password" | shellQuote }} | sudo sh -c '
 set -eu
 umask 077
-temp=$(mktemp /etc/smbcredentials-truenas.XXXXXX)
+temp=$(mktemp /etc/smbcredentials-aa-nas-01.XXXXXX)
 trap '\''rm -f "$temp"'\'' EXIT
 trap '\''exit 1'\'' HUP INT TERM
 cat > "$temp"
-mv -f "$temp" /etc/smbcredentials-truenas
+mv -f "$temp" /etc/smbcredentials-aa-nas-01
 '
 
 TEMP_FSTAB=$(mktemp)
 trap 'rm -f "${TEMP_FSTAB}"' EXIT
-sudo awk '$0 != "# TrueNAS SMB shares" && $1 !~ /^\/\/truenas\.local\/(documents|code|gitlab)$/ && $2 !~ /^\/mnt\/truenas\/(documents|code|gitlab)$/' "${FSTAB}" > "${TEMP_FSTAB}"
+sudo awk '$0 !~ /^# (TrueNAS|aa-nas-01) SMB shares$/ && $1 !~ /^\/\/(truenas|aa-nas-01)\.local\/(documents|code|gitlab)$/ && $2 !~ /^\/mnt\/(truenas|aa-nas-01)\/(documents|code|gitlab)$/' "${FSTAB}" > "${TEMP_FSTAB}"
 cat >> "${TEMP_FSTAB}" << 'EOF'
-# TrueNAS SMB shares
-//aa-nas-01.local/documents /mnt/truenas/documents cifs credentials=/etc/smbcredentials-truenas,uid=aaron,gid=aaron,_netdev,nofail 0 0
-//aa-nas-01.local/code /mnt/truenas/code cifs credentials=/etc/smbcredentials-truenas,uid=aaron,gid=aaron,_netdev,nofail 0 0
+# aa-nas-01 SMB shares
+//aa-nas-01.local/documents /mnt/aa-nas-01/documents cifs credentials=/etc/smbcredentials-aa-nas-01,uid=aaron,gid=aaron,_netdev,nofail 0 0
+//aa-nas-01.local/code /mnt/aa-nas-01/code cifs credentials=/etc/smbcredentials-aa-nas-01,uid=aaron,gid=aaron,_netdev,nofail 0 0
 EOF
 if ! sudo cmp -s "${TEMP_FSTAB}" "${FSTAB}"; then
   sudo tee "${FSTAB}" < "${TEMP_FSTAB}" > /dev/null
   sudo systemctl daemon-reload
 fi
 for share in documents code; do
-  if ! mountpoint -q "/mnt/truenas/${share}"; then
-    sudo mount "/mnt/truenas/${share}"
+  if ! mountpoint -q "/mnt/aa-nas-01/${share}"; then
+    sudo mount "/mnt/aa-nas-01/${share}"
   fi
 done
 {{ else if eq .chezmoi.os "darwin" -}}
@@ -37,8 +37,8 @@ done
 set -eu
 
 AUTO_MASTER="/etc/auto_master"
-AUTO_MAP="/etc/auto_smb_truenas"
-MARKER="/Volumes/nas"
+AUTO_MAP="/etc/auto_smb_aa-nas-01"
+MARKER="/Volumes/aa-nas-01"
 
 SMB_PASS={{ onepasswordRead "op://Headless/ije6iarnhk53jywhcspemjq57a/password" | shellQuote }}
 SMB_PASS_HEX=$(printf '%s' "${SMB_PASS}" | od -An -v -tx1 | tr -d ' \n')
@@ -56,10 +56,14 @@ EOF
   sudo chmod 644 "${AUTO_MAP}"
 
   # Create the mount point (automount requires it to exist)
-  sudo mkdir -p /Volumes/nas
+  sudo mkdir -p "${MARKER}"
 
-if ! sudo grep -qF "${MARKER}" "${AUTO_MASTER}"; then
-  echo "/Volumes/nas	auto_smb_truenas" | sudo tee -a "${AUTO_MASTER}" > /dev/null
+TEMP_MASTER=$(mktemp)
+trap 'rm -f "${TEMP_MASTER}"' EXIT
+sudo awk '!(NF == 2 && (($1 == "/Volumes/nas" && $2 ~ /^(\/etc\/)?auto_smb_truenas$/) || ($1 == "/Volumes/aa-nas-01" && $2 ~ /^(\/etc\/)?auto_smb_aa-nas-01$/)))' "${AUTO_MASTER}" > "${TEMP_MASTER}"
+printf '%s\tauto_smb_aa-nas-01\n' "${MARKER}" >> "${TEMP_MASTER}"
+if ! sudo cmp -s "${TEMP_MASTER}" "${AUTO_MASTER}"; then
+  sudo tee "${AUTO_MASTER}" < "${TEMP_MASTER}" > /dev/null
 fi
 sudo automount -vc
 {{ end -}}

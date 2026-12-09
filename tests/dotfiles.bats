@@ -278,6 +278,9 @@ UUID=root / ext4 defaults 0 1
 //truenas.local/documents /mnt/truenas/documents cifs defaults 0 0
 //192.168.1.238/code /mnt/truenas/code cifs defaults 0 0
 //truenas.local/gitlab /mnt/truenas/gitlab cifs defaults 0 0
+# aa-nas-01 SMB shares
+//aa-nas-01.local/code /mnt/aa-nas-01/code cifs defaults 0 0
+//truenas.local/photos /mnt/photos cifs defaults 0 0
 EOF
   mkdir "$BATS_TEST_TMPDIR/bin"
   cat >"$BATS_TEST_TMPDIR/bin/sudo" <<'EOF'
@@ -287,7 +290,7 @@ case "$1" in
   mkdir) exit 0 ;;
   systemctl) echo "$*" >>"$NAS_LOG" ;;
   mount)
-    [ "$2" = /mnt/truenas/code ] || exit 1
+    [ "$2" = /mnt/aa-nas-01/code ] || exit 1
     echo "$*" >>"$NAS_LOG"
     touch "$NAS_MOUNTED"
     ;;
@@ -296,12 +299,12 @@ esac
 EOF
   cat >"$BATS_TEST_TMPDIR/bin/mountpoint" <<'EOF'
 #!/bin/sh
-[ "$2" = /mnt/truenas/documents ] || [ -f "$NAS_MOUNTED" ]
+[ "$2" = /mnt/aa-nas-01/documents ] || [ -f "$NAS_MOUNTED" ]
 EOF
   chmod +x "$BATS_TEST_TMPDIR/bin/"*
   render personal linux paru "$ROOT/home/.chezmoiscripts/run_onchange_after_setup-nas-smb.sh.tmpl" |
     sed -e "s|FSTAB=\"/etc/fstab\"|FSTAB=\"$FSTAB_TEST\"|" \
-      -e "s|/etc/smbcredentials-truenas|$NAS_CREDENTIALS|g" >"$BATS_TEST_TMPDIR/nas.sh"
+      -e "s|/etc/smbcredentials-aa-nas-01|$NAS_CREDENTIALS|g" >"$BATS_TEST_TMPDIR/nas.sh"
   env PATH="$BATS_TEST_TMPDIR/bin:$PATH" sh "$BATS_TEST_TMPDIR/nas.sh"
   python3 - <<'PY'
 import os
@@ -319,11 +322,16 @@ PY
   [ "$status" -eq 1 ]
   grep -q '^UUID=root / ext4 defaults 0 1$' "$FSTAB_TEST"
   grep -q '^//other/share /mnt/other cifs defaults 0 0$' "$FSTAB_TEST"
+  grep -q '^//truenas.local/photos /mnt/photos cifs defaults 0 0$' "$FSTAB_TEST"
+  [ "$(grep -c '^# aa-nas-01 SMB shares$' "$FSTAB_TEST")" -eq 1 ]
+  run ! grep -q '/mnt/truenas\|# TrueNAS' "$FSTAB_TEST"
+  grep -q '^//aa-nas-01.local/documents /mnt/aa-nas-01/documents cifs ' "$FSTAB_TEST"
+  grep -q '^//aa-nas-01.local/code /mnt/aa-nas-01/code cifs ' "$FSTAB_TEST"
   cp "$FSTAB_TEST" "$BATS_TEST_TMPDIR/first-fstab"
   export OP_TEST_PASSWORD="replacement password"
   render personal linux paru "$ROOT/home/.chezmoiscripts/run_onchange_after_setup-nas-smb.sh.tmpl" |
     sed -e "s|FSTAB=\"/etc/fstab\"|FSTAB=\"$FSTAB_TEST\"|" \
-      -e "s|/etc/smbcredentials-truenas|$NAS_CREDENTIALS|g" >"$BATS_TEST_TMPDIR/nas.sh"
+      -e "s|/etc/smbcredentials-aa-nas-01|$NAS_CREDENTIALS|g" >"$BATS_TEST_TMPDIR/nas.sh"
   env PATH="$BATS_TEST_TMPDIR/bin:$PATH" sh "$BATS_TEST_TMPDIR/nas.sh"
   python3 - <<'PY'
 import os
@@ -336,7 +344,7 @@ assert stat.S_IMODE(credentials.stat().st_mode) == 0o600
 assert not list(credentials.parent.glob("credentials.*"))
 PY
   cmp "$FSTAB_TEST" "$BATS_TEST_TMPDIR/first-fstab"
-  [ "$(grep -c '^mount /mnt/truenas/code$' "$NAS_LOG")" -eq 1 ]
+  [ "$(grep -c '^mount /mnt/aa-nas-01/code$' "$NAS_LOG")" -eq 1 ]
   [ "$(grep -c '^systemctl daemon-reload$' "$NAS_LOG")" -eq 1 ]
   cat >"$BATS_TEST_TMPDIR/bin/cat" <<'EOF'
 #!/bin/sh
@@ -361,6 +369,16 @@ PY
 @test "macOS NAS setup passes the password through stdin and stops on keychain errors" {
   export NAS_INPUT="$BATS_TEST_TMPDIR/security-input"
   export NAS_AUTOMOUNT="$BATS_TEST_TMPDIR/automount"
+  export NAS_MASTER="$BATS_TEST_TMPDIR/auto_master"
+  export NAS_MAP="$BATS_TEST_TMPDIR/auto_smb_aa-nas-01"
+  cat >"$NAS_MASTER" <<'EOF'
+/net -hosts -nobrowse,hidefromfinder,nosuid
+/Volumes/nas auto_smb_truenas
+/Volumes/nas /etc/auto_smb_truenas
+/Volumes/aa-nas-01 auto_smb_aa-nas-01
+/Volumes/nas-other auto_smb_truenas
+/Volumes/other auto_other
+EOF
   OP_TEST_PASSWORD=$(printf '%s\n%s' "quotes'\"\\ spaces" "\$(touch injected)")
   export OP_TEST_PASSWORD
   mkdir "$BATS_TEST_TMPDIR/bin"
@@ -372,14 +390,16 @@ case "$1" in
     cat >"$NAS_INPUT"
     exit "${SECURITY_FAIL:-0}"
     ;;
-  tee) cat >/dev/null ;;
-  chmod|mkdir|grep) exit 0 ;;
+  tee|awk|cmp|chmod) exec "$@" ;;
+  mkdir) [ "$2" = -p ] && [ "$3" = /Volumes/aa-nas-01 ] ;;
   automount) touch "$NAS_AUTOMOUNT" ;;
   *) exit 1 ;;
 esac
 EOF
   chmod +x "$BATS_TEST_TMPDIR/bin/sudo"
-  render personal darwin brew "$ROOT/home/.chezmoiscripts/run_onchange_after_setup-nas-smb.sh.tmpl" >"$BATS_TEST_TMPDIR/nas.sh"
+  render personal darwin brew "$ROOT/home/.chezmoiscripts/run_onchange_after_setup-nas-smb.sh.tmpl" |
+    sed -e "s|AUTO_MASTER=\"/etc/auto_master\"|AUTO_MASTER=\"$NAS_MASTER\"|" \
+      -e "s|AUTO_MAP=\"/etc/auto_smb_aa-nas-01\"|AUTO_MAP=\"$NAS_MAP\"|" >"$BATS_TEST_TMPDIR/nas.sh"
   env PATH="$BATS_TEST_TMPDIR/bin:$PATH" sh "$BATS_TEST_TMPDIR/nas.sh"
   python3 - <<'PY'
 import os
@@ -395,6 +415,15 @@ assert bytes.fromhex(args[11]).decode() == os.environ["OP_TEST_PASSWORD"]
 assert args[12:] == ["/Library/Keychains/System.keychain"]
 PY
   [ -f "$NAS_AUTOMOUNT" ]
+  [ "$(grep -c '^/Volumes/aa-nas-01[[:space:]]auto_smb_aa-nas-01$' "$NAS_MASTER")" -eq 1 ]
+  run ! grep -q '^/Volumes/nas[[:space:]]' "$NAS_MASTER"
+  grep -Fx '/net -hosts -nobrowse,hidefromfinder,nosuid' "$NAS_MASTER"
+  grep -Fx '/Volumes/nas-other auto_smb_truenas' "$NAS_MASTER"
+  grep -Fx '/Volumes/other auto_other' "$NAS_MASTER"
+  grep -Fx 'documents -fstype=smbfs ://aaron@aa-nas-01.local/documents' "$NAS_MAP"
+  cp "$NAS_MASTER" "$BATS_TEST_TMPDIR/first-master"
+  env PATH="$BATS_TEST_TMPDIR/bin:$PATH" sh "$BATS_TEST_TMPDIR/nas.sh"
+  cmp "$NAS_MASTER" "$BATS_TEST_TMPDIR/first-master"
   [ ! -e injected ]
   rm "$NAS_AUTOMOUNT"
   run env PATH="$BATS_TEST_TMPDIR/bin:$PATH" SECURITY_FAIL=42 sh "$BATS_TEST_TMPDIR/nas.sh"
