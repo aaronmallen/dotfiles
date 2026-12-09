@@ -2,6 +2,9 @@
 {{- range (includeTemplate "packages" . | fromJson) -}}
 {{-   with get . "mise" -}}{{- $tools = merge $tools . -}}{{- end -}}
 {{- end -}}
+{{- if eq .profile "personal" -}}
+{{-   $_ := set $tools "node" (list (get $tools "node") "24") -}}
+{{- end -}}
 {{ dict "tools" $tools | toToml }}
 
 [settings]

@@ -1,0 +1,11 @@
+{
+  "systems": [
+    {
+      "name": "aa-nas-01",
+      "host": "aa-nas-01.local",
+      "username": "truenas_admin",
+      "apiKeyEnv": "AA_NAS_01_API_KEY",
+      "tlsFingerprint": "c33c0ee2716c0acaed640ebb76bb7e302e9573e10af8749c7fbfe521fa5ed5b7"
+    }
+  ]
+}

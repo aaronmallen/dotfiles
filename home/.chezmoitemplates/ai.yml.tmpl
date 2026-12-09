@@ -56,6 +56,13 @@ ai:
         - work
       oauth_client_id: "1601185624273.8899143856786"
       oauth_callback_port: 3118
+    aa-nas-01:
+      command: [mise, exec, node@24, --, op, run, --, npx, -y, "@truenas/mcp@0.1.12"]
+      profiles:
+        - personal
+      environment:
+        AA_NAS_01_API_KEY: op://Headless/733nltuzmolz6zrhqdcvbfe2vq/credential
+        NPM_CONFIG_CACHE: {{ printf "%s/%s/javascript/npm" (env "HOME") (ternary "Library/Caches" ".cache" (eq .chezmoi.os "darwin")) | quote }}
   plugins:
     opencode-loop:
       opencode: "@prevalentware/opencode-loop-plugin"

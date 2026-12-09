@@ -1,5 +1,9 @@
 **/README.md
 
+{{ if ne .profile "personal" }}
+.config/truenas-mcp
+{{ end }}
+
 {{ if has .profile (list "app" "rnr") }}
 .chezmoiscripts/import-gpg-keys.sh
 {{ end }}
