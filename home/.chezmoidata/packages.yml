@@ -514,6 +514,13 @@ packages:
       opencode:
         version: latest
         minimum_release_age: "0d"
+  opencode-desktop:
+    profiles:
+      - personal
+      - work
+    aur: opencode-desktop-bin
+    brew:
+      cask: opencode-desktop
   openssh:
     profiles:
       - default
