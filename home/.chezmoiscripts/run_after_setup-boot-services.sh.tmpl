@@ -8,6 +8,7 @@ if ! command -v systemctl >/dev/null 2>&1 ||
   exit 0
 fi
 
+{{ if ne .profile "work" -}}
 if [ "$(systemctl show tailscaled.service --property=LoadState --value 2>/dev/null)" = loaded ]; then
   if ! sudo systemctl enable --now tailscaled.service; then
     echo "Boot services: could not enable/start tailscaled; retry chezmoi apply after fixing the error." >&2
@@ -20,6 +21,7 @@ else
   exit 1
 fi
 
+{{ end -}}
 {{ if eq .profile "dev" -}}
 if [ "$(systemctl show avahi-daemon.service --property=LoadState --value 2>/dev/null)" = loaded ]; then
   if ! sudo systemctl enable --now avahi-daemon.service; then
@@ -70,11 +72,13 @@ if ! systemctl --user enable rex.service rex.socket; then
   exit 0
 fi
 
-echo "Boot services: Rex service and socket enabled for boot, with Tailscale."
+echo "Boot services: Rex service and socket enabled for boot{{ if ne .profile "work" }}, with Tailscale{{ end }}."
 echo "Rex handover pending until its next start: no server or socket was started, stopped, or restarted."
 echo "Keep current sessions running; after you finish them, reboot when ready to hand over to systemd."
+{{ if ne .profile "work" -}}
 echo "For Rex authorization, follow its Tailscale login URL in journalctl --user -u rex.service."
-{{ else if eq .chezmoi.os "darwin" -}}
+{{ end -}}
+{{ else if and (eq .chezmoi.os "darwin") (ne .profile "work") -}}
 #!/bin/sh
 set -eu
 

@@ -39,6 +39,7 @@ if [[ -f "${APTFILE}" ]]; then
     trap - EXIT
   fi
 {{ end -}}
+{{ if hasKey (includeTemplate "packages" . | fromJson) "tailscale" -}}
   if [[ "$(dpkg-query -W -f='${Status}' tailscale 2>/dev/null || true)" != "install ok installed" ]]; then
     installer=$(mktemp)
     trap 'rm -f "$installer"' EXIT
@@ -47,6 +48,7 @@ if [[ -f "${APTFILE}" ]]; then
     rm -f "$installer"
     trap - EXIT
   fi
+{{ end -}}
   sudo apt-get update
   xargs -a "${APTFILE}" sudo apt-get install -y
 fi

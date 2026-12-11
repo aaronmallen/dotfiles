@@ -118,6 +118,7 @@ Setup installs the Tailscale system package on APT hosts, enables its service on
 at login. It connects Tailscale and prompts for sign-in when needed. Open the login URL on any device; on a fresh
 Mac, also complete the app's system approval prompts. Setup waits for sign-in to finish.
 It runs `tailscale up` without flags to preserve existing connection settings.
+The `work` profile skips Tailscale packages, setup, and Rex's Tailscale config.
 
 From an existing checkout, run `./bootstrap --source "$PWD"`.
 Apply processes `.chezmoiremove` and runs the package hooks, including upgrades and package cleanup.
@@ -140,7 +141,7 @@ The generated config enables Git auto-commit and auto-push for chezmoi commands 
 
 ### Linux boot services
 
-On Linux with systemd, each apply enables and starts an installed `tailscaled.service`.
+On Linux with systemd, each apply enables and starts an installed `tailscaled.service`, except on `work`.
 With the Rex package installed at `/usr/bin/rex` and its user units available, it also enables lingering for the
 current user and enables `rex.service` and `rex.socket` for boot. Sudo uses the usual password prompt.
 Missing tools or an unavailable user manager produce a notice; a later apply retries setup.

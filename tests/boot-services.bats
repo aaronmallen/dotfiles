@@ -89,6 +89,23 @@ EOF
   [ ! -e "$BOOT_STATE/rex-enabled" ]
 }
 
+@test "work skips Tailscale installation and setup but enables Rex on Linux" {
+  boot_fixture work
+  run sh "$BATS_TEST_TMPDIR/boot.sh"
+  [ "$status" -eq 0 ]
+  [ -f "$BOOT_STATE/rex-enabled" ]
+  run ! grep -i tailscale "$BOOT_LOG"
+  run render work linux apt "$ROOT/home/.chezmoiscripts/run_onchange_after_install-packages.zsh.tmpl"
+  [ "$status" -eq 0 ]
+  [[ "$output" != *tailscale* ]]
+  run render work darwin brew "$ROOT/home/.chezmoiscripts/run_after_setup-boot-services.sh.tmpl"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  run render work linux apt "$ROOT/home/.chezmoiignore"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *".config/systemd/user/rex.service.d/zz-dotfiles-tailscale.conf"* ]]
+}
+
 @test "repeated boot setup enables both Rex units without touching an existing server" {
   boot_fixture
   echo "detached server with active sessions owns the socket" >"$BOOT_STATE/server"

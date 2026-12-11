@@ -677,14 +677,20 @@ packages:
       cask: steam
   tailscale:
     profiles:
-      - default
+      - app
+      - dev
+      - personal
+      - rnr
     apt: tailscale
     aur: tailscale
     brew:
       cask: tailscale-app
   tailscale-cli:
     profiles:
-      - default
+      - app
+      - dev
+      - personal
+      - rnr
     platforms:
       - linux
     mise:

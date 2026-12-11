@@ -47,9 +47,12 @@ Library
 
 {{if ne .chezmoi.os "linux" }}
 .config/autostart
-.config/systemd/user/rex.service.d/zz-dotfiles-tailscale.conf
 .config/vicinae
 .config/xorg
+{{ end }}
+
+{{ if or (ne .chezmoi.os "linux") (eq .profile "work") }}
+.config/systemd/user/rex.service.d/zz-dotfiles-tailscale.conf
 {{ end }}
 
 {{ if and (ne .packageManager "paru") (ne .packageManager "yay") }}
