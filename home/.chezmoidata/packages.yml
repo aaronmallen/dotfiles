@@ -240,6 +240,12 @@ packages:
       - work
     brew:
       cask: figma
+  flyctl:
+    profiles:
+      - dev
+      - personal
+    mise:
+      flyctl: latest
   fnox:
     profiles:
       - default
