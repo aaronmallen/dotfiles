@@ -12,15 +12,19 @@ Host *
   KexAlgorithms ^{{ join "," $preferredKex }}
 {{- end }}
 
-{{- $machine := has .chezmoi.hostname (list "aa-pc-01" "aa-pc-02" "aa-pc-03" "aa-nas-01" "aa-app-01" "aa-rnr-01" "aa-dev-01") }}
+{{- $machine := has .chezmoi.hostname (list "aa-pc-01" "aa-pc-02" "aa-pc-03" "aa-nas-01" "aa-app-01" "aa-app-02" "aa-rnr-01" "aa-dev-01") }}
 {{ if and $machine (eq .email "hello@aaronmallen.me") -}}
+Host aa-app-02
+  HostName aa-app-02.tailda772e.ts.net
+  User aaron
+
 Host aa-pc-01 aa-pc-02 aa-pc-03 aa-nas-01 aa-app-01 aa-rnr-01 aa-dev-01
   HostName %h.local
   User aaron
   AddressFamily inet
 
 Host aa-pc-* aa-nas-* aa-app-* aa-rnr-* aa-dev-* 192.168.1.*
-  IdentityFile ~/.ssh/id_ed25519_{{ .chezmoi.hostname }}
+  IdentityFile ~/.ssh/id_{{ if eq .chezmoi.hostname "aa-app-02" }}rsa{{ else }}ed25519{{ end }}_{{ .chezmoi.hostname }}
   IdentitiesOnly yes
 
 {{ end -}}

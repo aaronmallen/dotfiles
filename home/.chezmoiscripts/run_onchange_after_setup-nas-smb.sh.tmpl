@@ -1,4 +1,4 @@
-{{ if ne .profile "work" -}}
+{{ if and (ne .profile "work") (ne .chezmoi.hostname "aa-app-02") -}}
 {{ if eq .chezmoi.os "linux" -}}
 #!/usr/bin/env sh
 set -eu

@@ -225,11 +225,15 @@ EOF
 }
 
 @test "machine keys stay on their host and Git keeps its separate identity" {
-  for host in aa-pc-01 aa-pc-02 aa-pc-03 aa-nas-01 aa-app-01 aa-rnr-01 aa-dev-01 unknown; do
+  for host in aa-pc-01 aa-pc-02 aa-pc-03 aa-nas-01 aa-app-01 aa-app-02 aa-rnr-01 aa-dev-01 unknown; do
     overrides=$(data personal linux apt | jq --arg host "$host" '.email = "hello@aaronmallen.me" | .chezmoi.hostname = $host')
-    for key_host in aa-pc-01 aa-pc-02 aa-pc-03 aa-nas-01 aa-app-01 aa-rnr-01 aa-dev-01; do
+    key_type=ed25519
+    [ "$host" != aa-app-02 ] || key_type=rsa
+    for key_host in aa-pc-01 aa-pc-02 aa-pc-03 aa-nas-01 aa-app-01 aa-app-02 aa-rnr-01 aa-dev-01; do
+      template_type=ed25519
+      [ "$key_host" != aa-app-02 ] || template_type=rsa
       for suffix in "" .pub; do
-        cm --override-data "$overrides" execute-template --file "$ROOT/home/private_dot_ssh/private_id_ed25519_$key_host$suffix.tmpl" >"$BATS_TEST_TMPDIR/key"
+        cm --override-data "$overrides" execute-template --file "$ROOT/home/private_dot_ssh/private_id_${template_type}_$key_host$suffix.tmpl" >"$BATS_TEST_TMPDIR/key"
         if [ "$host" = "$key_host" ]; then
           [ -s "$BATS_TEST_TMPDIR/key" ]
         else
@@ -241,27 +245,37 @@ EOF
     cm --override-data "$overrides" execute-template --file "$ROOT/home/private_dot_ssh/private_config.tmpl" >"$BATS_TEST_TMPDIR/ssh"
     ssh -G -o IgnoreUnknown=UseKeychain -F "$BATS_TEST_TMPDIR/ssh" aa-nas-01 >"$BATS_TEST_TMPDIR/effective"
     grep -Fx 'identityagent none' "$BATS_TEST_TMPDIR/effective"
-    grep -Fx "identityfile ~/.ssh/id_ed25519_$host" "$BATS_TEST_TMPDIR/effective"
+    grep -Fx "identityfile ~/.ssh/id_${key_type}_$host" "$BATS_TEST_TMPDIR/effective"
     ! grep -q 'id_ed25519_hello@' "$BATS_TEST_TMPDIR/effective"
     for destination in aa-rnr-01 aa-rnr-01.local aa-dev-01 aa-dev-01.local; do
       ssh -G -F "$BATS_TEST_TMPDIR/ssh" "$destination" >"$BATS_TEST_TMPDIR/effective"
       grep -Fx "hostname ${destination%.local}.local" "$BATS_TEST_TMPDIR/effective"
-      grep -Fx "identityfile ~/.ssh/id_ed25519_$host" "$BATS_TEST_TMPDIR/effective"
+      grep -Fx "identityfile ~/.ssh/id_${key_type}_$host" "$BATS_TEST_TMPDIR/effective"
       ! grep -q 'id_ed25519_hello@' "$BATS_TEST_TMPDIR/effective"
     done
+    ssh -G -F "$BATS_TEST_TMPDIR/ssh" aa-app-02 >"$BATS_TEST_TMPDIR/effective"
+    grep -Fx 'hostname aa-app-02.tailda772e.ts.net' "$BATS_TEST_TMPDIR/effective"
+    grep -Fx "identityfile ~/.ssh/id_${key_type}_$host" "$BATS_TEST_TMPDIR/effective"
     ssh -G -F "$BATS_TEST_TMPDIR/ssh" github.com | grep -Fx 'identityfile ~/.ssh/id_ed25519_hello@aaronmallen.me'
   done
 }
 
-@test "personal authorized keys contain only the nine device identities" {
+@test "personal authorized keys contain only the ten device identities" {
   overrides=$(data personal linux apt | jq '.email = "hello@aaronmallen.me"')
   cm --override-data "$overrides" execute-template --file "$ROOT/home/private_dot_ssh/private_authorized_keys.tmpl" >"$BATS_TEST_TMPDIR/authorized_keys"
   [ "$(grep -c '^ssh-ed25519 ' "$BATS_TEST_TMPDIR/authorized_keys")" -eq 9 ]
-  for host in aa-pc-01 aa-pc-02 aa-pc-03 aa-nas-01 aa-app-01 aa-phone-01 aa-tab-01 aa-rnr-01 aa-dev-01; do
+  [ "$(grep -c '^ssh-rsa ' "$BATS_TEST_TMPDIR/authorized_keys")" -eq 1 ]
+  for host in aa-pc-01 aa-pc-02 aa-pc-03 aa-nas-01 aa-app-01 aa-app-02 aa-phone-01 aa-tab-01 aa-rnr-01 aa-dev-01; do
     [ "$(grep -c " aaron@$host$" "$BATS_TEST_TMPDIR/authorized_keys")" -eq 1 ]
   done
   run grep -q 'hello@aaronmallen.me' "$BATS_TEST_TMPDIR/authorized_keys"
   [ "$status" -eq 1 ]
+}
+
+@test "NAS setup skips aa-app-02" {
+  overrides=$(data app linux apt | jq '.chezmoi.hostname = "aa-app-02"')
+  cm --override-data "$overrides" execute-template --file "$ROOT/home/.chezmoiscripts/run_onchange_after_setup-nas-smb.sh.tmpl" >"$BATS_TEST_TMPDIR/nas.sh"
+  [ ! -s "$BATS_TEST_TMPDIR/nas.sh" ]
 }
 
 @test "NAS setup replaces duplicate shares, drops legacy GitLab and skips mounted shares" {

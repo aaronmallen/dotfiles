@@ -1,6 +1,7 @@
 #!/usr/bin/env sh
 
 case "$*" in
+*read*urw2suvufcituqycyxflrsxihq/*) printf 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABTestFixture' ;;
 signin*) echo test-session ;;
 *read*ije6iarnhk53jywhcspemjq57a/username*) printf 'test' ;;
 *read*ije6iarnhk53jywhcspemjq57a/password*) printf '%s' "${OP_TEST_PASSWORD:-test}" ;;
