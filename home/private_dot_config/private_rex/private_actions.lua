@@ -81,10 +81,8 @@ rex.action {
       ctx.client_id,
       "do",
       path,
-      "--all",
-      "--fail-fast",
       "--args",
-      check(rex.json.encode { layout = layout, client_id = ctx.client_id }),
+      check(rex.json.encode { layout = layout }),
     }, { timeout = 15 }))
     assert(result.ok, result.stderr)
   end,

@@ -1,4 +1,4 @@
-local action, created, calls, connected
+local action, created, calls
 local windows = 0
 rex = {
   action = function(value)
@@ -17,23 +17,11 @@ rex = {
   },
   call = function(method, args)
     calls[#calls + 1] = method
-    if method == "session.list" then
-      return { sessions = { { session_id = "test" } } }
-    end
-    assert(args.session_id == "session-" .. windows)
-    if method == "session.view" then
-      return { windows = { { window_id = "starter-" .. windows } } }
-    elseif method == "session.new_window" then
-      assert(args.window_label == "monitor")
-      created = args.layout
-    elseif method == "session.set_label" then
-      assert(args.label == "monitor")
-    elseif method == "session.close_window" then
-      assert(created and args.window_id == "starter-" .. windows)
-    else
-      error("Unexpected call: " .. method)
-    end
-    return {}
+    assert(method == "session.create", "Unexpected call: " .. method)
+    assert(args.label == "monitor" and #args.initial_windows == 1)
+    assert(args.initial_windows[1].window_label == "monitor")
+    created = args.initial_windows[1].layout
+    return { session_id = "session-" .. (windows + 1) }
   end,
   json = {
     encode = function(value)
@@ -52,20 +40,15 @@ rex = {
     dofile "home/private_dot_config/private_rex/private_monitor.lua"
     return { ok = true }
   end,
-  on = function(event, callback)
-    assert(event == "client_connected")
-    connected = callback
-  end,
-  after = function() end,
-  stop = function() end,
   client = {
-    queue = function(name)
-      assert(name == "client.window.new")
+    queue = function(name, args)
       calls[#calls + 1] = name
-      windows = windows + 1
-      connected({ session_id = "test" }, { client_id = "app" })
-      connected({ session_id = "unrelated" }, { client_id = "other-app" })
-      connected({ session_id = "session-" .. windows }, { client_id = "app" })
+      if name == "client.window.new" then
+        assert(created)
+        windows = windows + 1
+      else
+        assert(name == "session.select" and args.session_id == "session-" .. windows)
+      end
     end,
   },
 }
@@ -92,10 +75,7 @@ local function run(contents, expected_error)
     assert(#calls == 0)
   else
     assert(ok, err)
-    assert(
-      table.concat(calls, ",")
-        == "session.list,client.window.new,session.view,session.new_window,session.set_label,session.close_window"
-    )
+    assert(table.concat(calls, ",") == "session.create,client.window.new,session.select")
   end
 end
 local function pane(label, col, row, command)
