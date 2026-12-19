@@ -43,8 +43,9 @@ ai:
       url: https://mcp.linear.app/mcp
       profiles:
         - personal
-    monitor:
+    owlee:
       url: https://monitor.aaronmallen.me/api/mcp
+      bearer_token_env_var: OWLEE_TOKEN
     serena:
       command: [serena, start-mcp-server, --project-from-cwd]
       environment:
