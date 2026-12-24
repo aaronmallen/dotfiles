@@ -264,7 +264,7 @@ EOF
     for profile in app dev personal rnr work; do
       cm --override-data "$(data "$profile" "$os" brew)" execute-template '{{ includeTemplate "packages" . }}' |
         jq -e --arg os "$os" --arg profile "$profile" 'def needs($tool; $deps): . as $p | (has($tool) | not) or all($deps[]; . as $dep | $p | has($dep));
-          (has("tailscale") == ($profile != "work")) and (has("tailscale-cli") == ($os == "linux" and $profile != "work")) and
+          (has("tailscale") == ($profile != "work")) and (has("tailscale-cli") | not) and
           needs("bat-extras"; ["bat", "ripgrep"]) and needs("fnox"; ["1password-cli", "age"]) and
           needs("asciinema"; ["pipx", "python"]) and needs("copier"; ["python"]) and
           needs("opencode"; ["node", "serena"]) and needs("serena"; ["python"]) and

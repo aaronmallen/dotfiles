@@ -691,16 +691,6 @@ packages:
     aur: tailscale
     brew:
       cask: tailscale-app
-  tailscale-cli:
-    profiles:
-      - app
-      - dev
-      - personal
-      - rnr
-    platforms:
-      - linux
-    mise:
-      aqua:tailscale/tailscale: latest
   tangled:
     profiles:
       - dev
