@@ -16,6 +16,7 @@
 {{-   else -}}
 {{-     $local := dict "type" "local" "command" (concat $server.command (dig "args" "opencode" list $server)) -}}
 {{-     with get $server "environment" -}}{{- $_ := set $local "environment" . -}}{{- end -}}
+{{-     if eq $name "serena" -}}{{- $_ := set $local "protocol" "2026-07-28" -}}{{- end -}}
 {{-     $_ := set $servers $name $local -}}
 {{-   end -}}
 {{- end -}}
